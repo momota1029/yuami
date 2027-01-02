@@ -354,3 +354,35 @@ fn desk_v3_rejects_bad_checkpoints_without_losing_the_active_definition() {
     );
     tab.close();
 }
+
+#[test]
+fn desk_v3_restores_hidden_components_in_a_new_process() {
+    let source = include_str!("../examples/components.yu");
+    let mut tab = Tab::start("desk-v3");
+    let initial = tab.exchange(&json!({"op":"resume", "source":source, "state":[]}));
+    assert_eq!(initial["revision"], 1, "{initial}");
+    let click = |revision, id: &str| json!({"op":"click","id":id,"revision":revision});
+    let changed = tab.exchange(&click(1, "a_add"));
+    let hidden = tab.exchange(&click(2, "toggle_a"));
+    assert_eq!(hidden["revision"], 3, "{hidden}");
+    tab.close();
+
+    let mut restored = Tab::start("desk-v3");
+    let resume = |state: &Value| json!({"op":"resume","source":source,"state":state});
+    let closed = restored.exchange(&resume(&hidden["state"]));
+    assert_eq!(closed["screen"], hidden["screen"]);
+    assert_eq!(closed["tools"], hidden["tools"]);
+    for bad in [
+        json!(["counter", "a"]),
+        json!(["counter", "a", "bad"]),
+        json!(["counter", "a", "1", "counter", "a", "2"]),
+    ] {
+        let rejected = restored.exchange(&resume(&bad));
+        assert!(rejected["error"].is_string(), "{rejected}");
+        assert_eq!(rejected["state"], hidden["state"]);
+    }
+    let open = restored.exchange(&click(1, "toggle_a"));
+    assert_eq!(open["screen"], changed["screen"]);
+    assert_eq!(open["state"], changed["state"]);
+    restored.close();
+}

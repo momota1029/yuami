@@ -85,3 +85,37 @@ fn precompute_follows_the_redrawn_trigger_and_the_registered_reset() {
         assert_eq!(pages[1].next["reset"], 0);
     });
 }
+
+#[test]
+fn first_appearance_on_redraw_initializes_a_child_only_once() {
+    const SOURCE: &str = r#"
+my child visible =
+    if visible:
+        component "child" "a" false: \on set ->
+            trigger "flip" (set (not on)): \f -> on.show
+    else: screen_fragment {packet:"",}
+my panel key = component "panel" key false: \visible set ->
+    column key: '{
+        \trigger("toggle", set (not visible))[Toggle]
+
+        \child(visible)
+    }
+show_components manuscript::get()
+
+...
+
+\panel("a")
+"#;
+    session(|| {
+        let pages = App::new(SOURCE).unwrap().precompute().unwrap();
+        let off = pages[0].next["toggle"];
+        let on = pages[off].next["flip"];
+        let hidden_off = pages[off].next["toggle"];
+        let hidden_on = pages[on].next["toggle"];
+        assert_ne!(off, on);
+        assert_eq!(pages[hidden_off].screen, pages[hidden_on].screen);
+        assert!(!pages[hidden_on].next.contains_key("flip"));
+        assert_eq!(pages[hidden_off].next["toggle"], off);
+        assert_eq!(pages[hidden_on].next["toggle"], on);
+    });
+}

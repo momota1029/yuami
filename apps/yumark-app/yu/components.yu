@@ -1,0 +1,62 @@
+// The initial value selects the codec for both reads and writes. In
+// particular, the setter must accept the very same type as the initial value.
+role ComponentState 'a:
+    our a.store_local: 'a -> str
+    our a.load_local: str -> 'a
+
+impl ComponentState int:
+    our n.store_local v = v.show
+    our n.load_local s = mcp::integer s
+
+impl ComponentState bool:
+    our b.store_local v = v.show
+    our b.load_local s = mcp::boolean s
+
+impl ComponentState str:
+    our x.store_local v = v
+    our x.load_local s = s
+
+act local:
+    our get: (str, str, str) -> str
+    our put: (str, str, str) -> ()
+
+pub component kind key (initial: 'a) body =
+    my current = initial.load_local: local::get (kind, key, initial.store_local initial)
+    my set value = local::put (kind, key, initial.store_local value)
+    body current set
+
+// Keep the checkpoint independent of the order of the controls.
+my before_component (kind, id) (other, key) =
+    if kind == other: id < key else: kind < other
+
+my restore_components(xs: list str) =
+    my size = std::int::div xs.len 3
+    if not (size * 3 == xs.len): builtin::abort "invalid component state"
+    my empty = std::data::map::empty before_component
+    (0..<size).fold empty: \slots n ->
+        my i = n * 3
+        my key = (xs[i], xs[i + 1])
+        std::data::map::insert slots key (xs[i + 2], false)
+
+// Hidden entries stay in the map. The seen bit belongs to this render only.
+pub show_components doc =
+    my $slots = restore_components mcp::state()
+    my run_components(view: [_] _) = catch view:
+        local::get (kind, id, initial), k ->
+            if kind == "" or id == "": builtin::abort "empty component kind or ID"
+            my key = (kind, id)
+            my s = case std::data::map::get $slots key:
+                nil -> initial
+                just (value, seen) ->
+                    if seen: builtin::abort "duplicate component %{kind} / %{id}"
+                    value
+            &slots = std::data::map::insert $slots key (s, true)
+            run_components k(s)
+        local::put (kind, id, value), k ->
+            &slots = std::data::map::insert $slots (kind, id) (value, true)
+            run_components k()
+        page -> page
+    my page = run_components: render_app doc
+    my states = $slots.fold []: \out ((kind, id), (value, seen)) -> out + [kind, id, value]
+    print "YC1\n"
+    show_app states: \f -> page

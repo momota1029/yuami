@@ -83,6 +83,50 @@ A の `＋1` の位置で `change::add ("a", 1)` が実行される。親の `up
 通常の `\button` の ID は受け付けない。`\button` は従来どおり登録名と入力を使って呼び出せる。
 同じ画面に両方を置けるが、`\trigger` を使う場合は `press` という名前を別途登録できない。
 
+## 部品ごとに状態を持つ
+
+[折りたためるカウンター](examples/components.yu)では、パネルが開閉を、カウンターが数値を管理する。
+親の原稿は部品に ID を渡せばよい。`show_components manuscript::get()` が原稿を描画し、
+アプリの状態をまとめて保存する。
+
+```yu
+\panel("a"){
+\tally("a")
+}
+```
+
+`component` に種類、ID、初期値を渡す。続く関数が現在の値と更新用の関数を受け取る。
+たとえば `counter` の `RenderBlock` では、`n` が現在の整数であり、`set` は整数を一つ取る。
+
+```yu
+impl RenderBlock screen counter:
+    type effects = [press, local]
+    our f.render_block x = component "counter" x.key 0: \n set ->
+        row x.key: '{
+            \editor(x.key + "_value", n.show)
+
+            \trigger(x.key + "_sub", set (n - 1))[−1]
+
+            \trigger(x.key + "_add", set (n + 1))[＋1]
+        }
+```
+
+次の例は A を 1 にして閉じ、B を −1 にしてから A を開く。A は 1 のまま表示される。
+
+```sh
+cargo run --locked -p yumark-app -- click apps/yumark-app/examples/components.yu a_add toggle_a b_sub toggle_a
+```
+
+- 状態は種類と ID の組に結び付く。`("panel", "a")` と `("counter", "a")` は独立している。
+  同じ組を一度の描画で二度使うとエラーになる。画面に出すボタンや行の ID は従来どおり画面全体で一意にする。
+- 初期値を使うのはその組が初めて現れたときだけである。並べ替えや非表示、原稿の再読み込みを経ても値が残る。
+  非表示の間、ボタンは `press` の候補から外れる。`desk-v3` で再開する場合は、返された `state` 全体を渡す。
+- `int`、`bool`、`str` はそのまま使える。独自の型は [`ComponentState`](yu/components.yu) を実装し、
+  `初期値.store_local 新しい値` で一つの文字列に保存し、`初期値.load_local 文字列` で値を復元する。
+  保存形式を変えるときは、以前の値を読めるようにするか、新しい種類名を付ける。
+- `show_components` が保存領域を管理する。親が `mcp::state()` と `show_app` で状態の並びを決める方式は、
+  [親が二つの値を管理する例](examples/counters.yu)のとおり引き続き使える。
+
 ## 中央の作業領域と右側のタブを定義する
 
 [見本の末尾原稿](examples/book.yu)では、原稿と目次に別々の編集操作を割り当てる。
@@ -210,7 +254,8 @@ cargo run --locked -p yumark-app -- desk-v3
 
 - 初回は `state: []` を渡すとアプリが初期値を決める。この例なら `["","0"]` になる。
   保存済みの配列で再開するときは直前の操作を繰り返さず、受け取った状態から画面を組み立てる。
-  空でない配列が復元時に書き換わる場合は要求を拒否する。同一の定義での再開にはコンパイル済みのプログラムを使う。
+  保存済みの値が復元時に書き換わる場合は要求を拒否する。`show_components` では新しい部品の初期値を追加できる。
+  同一の定義での再開にはコンパイル済みのプログラムを使う。
 - 成功時には `revision`、`screen`、`tools` と一緒に `state` を返す。上の 3 行目の応答なら
   `["図の番号と出典を確認","2"]` になる。失敗時には `error` と、直前の状態（起動前は `[]`）を返す。
 - `revision` はプロセスごとに 1 から始まり、同じプロセスで再開しても一つ進む。

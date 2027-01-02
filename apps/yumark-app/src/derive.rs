@@ -32,6 +32,10 @@ impl Source {
             include_str!("../yu/screen.yu"),
             "\n"
         ));
+        if declaration::uses_components(&root) {
+            text.push_str(include_str!("../yu/components.yu"));
+            text.push('\n');
+        }
         let mut spans = vec![];
         let mut start = 0;
         for (range, snippet) in edits {

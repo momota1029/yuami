@@ -474,3 +474,96 @@ fn failed_action_or_redraw_does_not_publish_partial_state() {
         }
     });
 }
+
+const COMPONENTS: &str = include_str!("../examples/components.yu");
+
+#[test]
+fn components_keep_their_own_state_across_hiding_reordering_and_reload() {
+    with_source(COMPONENTS, |app| {
+        app.click(1, "a_add").unwrap();
+        let closed = app.click(2, "toggle_a").unwrap();
+        assert!(closed.tools_changed);
+        assert!(walk(app.screen()).all(|n| n.id() != Some("a_value")));
+        assert!(call(app, "press", json!({"key":"a_add"})).is_err());
+        assert_eq!(app.revision(), 3);
+        call(app, "press", json!({"key":"b_sub"})).unwrap();
+
+        let (head, _) = COMPONENTS.split_once(r"\workspace{").unwrap();
+        let reordered = format!(
+            r#"{head}\workspace{{
+\panel("b"){{\tally("b")}}
+
+\panel("a"){{\tally("a")}}
+
+\tally("c")
+}}"#
+        );
+        app.reload(&reordered).unwrap();
+        assert_eq!(text(app, "toggle_a"), "開く");
+        assert_eq!(text(app, "b_value"), "-1");
+        assert_eq!(text(app, "c_value"), "0");
+        app.click(app.revision(), "toggle_a").unwrap();
+        assert_eq!(text(app, "a_value"), "1");
+        // Changing a default never resets an existing, even untouched, instance.
+        app.reload(&reordered.replace("x.key 0:", "x.key 42:"))
+            .unwrap();
+        assert_eq!(text(app, "c_value"), "0");
+    });
+}
+
+#[test]
+fn component_keys_and_setters_are_checked_before_commit() {
+    const SOURCE: &str = r#"
+my label key = component "label" key "初期": \s set ->
+    trigger (key + "_edit") (set (s + "🍵")): \f -> s
+show_components manuscript::get()
+
+...
+
+\label("one")
+"#;
+    with_source(SOURCE, |app| {
+        app.click(1, "one_edit").unwrap();
+        assert_eq!(text(app, "one_edit"), "初期🍵");
+        let duplicate = SOURCE.replace(r#""label" key"#, r#""label" "x""#) + "\n\\label(\"two\")\n";
+        assert!(
+            app.reload(&duplicate)
+                .unwrap_err()
+                .contains("duplicate component")
+        );
+        let wrong_type = SOURCE.replace(r#"set (s + "🍵")"#, "set 42");
+        assert!(app.reload(&wrong_type).is_err());
+        assert_eq!(app.revision(), 2);
+        assert_eq!(text(app, "one_edit"), "初期🍵");
+    });
+}
+
+#[test]
+fn custom_component_state_round_trips_without_writes_on_reload() {
+    const SOURCE: &str = r#"
+struct score {n:int}
+
+impl ComponentState score:
+    our initial.store_local x = x.n.show
+    our initial.load_local s = score {n:mcp::integer s,}
+
+my tally key = component "score" key (score {n:2,}): \x set ->
+    trigger key (set: score {n:x.n + 1,}): \f -> x.n.show
+
+show_components manuscript::get()
+
+...
+
+\tally("A")
+"#;
+    with_source(SOURCE, |app| {
+        app.click(1, "A").unwrap();
+        app.reload(SOURCE).unwrap();
+        assert_eq!(text(app, "A"), "3");
+        let writes = SOURCE.replace("    trigger key", "    set: score {n:99,}\n    trigger key");
+        assert!(app.reload(&writes).unwrap_err().contains("overwrite"));
+        assert_eq!(app.revision(), 3);
+        app.click(3, "A").unwrap();
+        assert_eq!(text(app, "A"), "4");
+    });
+}

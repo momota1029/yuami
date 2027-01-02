@@ -1,0 +1,42 @@
+// パネルの開閉とカウンターの値を、それぞれの部品が管理する。
+struct counter {key:str}
+
+impl RenderBlock screen counter:
+    type effects = [press, local]
+    our f.render_block x = component "counter" x.key 0: \n set ->
+        row x.key: '{
+            \editor(x.key + "_value", n.show)
+
+            \trigger(x.key + "_sub", set (n - 1))[−1]
+
+            \trigger(x.key + "_add", set (n + 1))[＋1]
+        }
+
+my tally key = counter {key:key,}
+my caption visible = if visible: "閉じる" else: "開く"
+my content visible body =
+    if visible: screen_target.render_block: body screen_target
+    else: screen_fragment {packet:"",}
+
+my panel key body = component "panel" key true: \visible set ->
+    column ("panel_" + key): '{
+        \trigger("toggle_" + key, set (not visible))[\caption(visible)]
+
+        \content(visible, body)
+    }
+
+show_components manuscript::get()
+
+...
+
+\workspace{
+# カウンター A
+\panel("a"){
+\tally("a")
+}
+
+# カウンター B
+\panel("b"){
+\tally("b")
+}
+}

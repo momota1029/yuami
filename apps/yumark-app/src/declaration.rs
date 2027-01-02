@@ -51,6 +51,15 @@ pub fn editable_editors(root: &Node) -> impl Iterator<Item = usize> {
     })
 }
 
+// Only this entry point uses the component handler and ordered map.
+// Ordinary show_app programs keep their original prelude and namespace.
+pub fn uses_components(root: &Node) -> bool {
+    root.descendants().any(|node| {
+        node.kind() == K::IdentifierExpression
+            && token(&node, K::Identifier).is_some_and(|id| id.text() == "show_components")
+    })
+}
+
 pub fn declarations(root: &Node, source: &str) -> Result<(Vec<Declaration>, Vec<Input>), String> {
     let mut bindings = HashMap::<String, Vec<Node>>::new();
     let mut structs = HashMap::new();

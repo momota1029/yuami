@@ -65,7 +65,7 @@ impl App {
             .run("@press", vec![key.to_owned()], &self.frame.state)?;
         if next.state != self.frame.state {
             let redraw = self.program.run("", Vec::new(), &next.state)?;
-            if redraw.state != next.state {
+            if !redraw.preserves(&next) {
                 return Err("redraw would overwrite the updated state".into());
             }
             next = redraw;

@@ -1,5 +1,6 @@
 //! One in-memory app. Dispatch events on its owner thread, and publish
 //! the resulting state, screen and tool descriptors together.
+mod components;
 mod declaration;
 mod derive;
 pub mod desk;
@@ -40,6 +41,7 @@ struct Program {
 }
 #[derive(PartialEq, Eq)]
 struct Frame {
+    components: bool,
     state: Vec<String>,
     screen: Vec<Node>,
 }
@@ -166,7 +168,7 @@ impl App {
     fn prepare_reload(&mut self, source: &str) -> Result<Pending, String> {
         let program = Program::compile(&mut self.compiler, source)?;
         let next = program.run("", Vec::new(), &self.frame.state)?;
-        if next.state != self.frame.state {
+        if !next.preserves(&self.frame) {
             return Err("reload would overwrite the current state".into());
         }
         self.pending(next, Some(program))
@@ -229,9 +231,9 @@ impl Program {
 
     fn resume(&self, state: &[String]) -> Result<Frame, String> {
         // The empty action runs the registry, never a prior callback.
-        // Only the initial empty input may be populated by the definition.
+        // An existing checkpoint may only gain newly mounted components.
         let frame = self.run("", Vec::new(), state)?;
-        if !state.is_empty() && frame.state != state {
+        if !state.is_empty() && !frame.preserves_state(state) {
             return Err("resume would overwrite the saved state".into());
         }
         Ok(frame)
@@ -278,7 +280,12 @@ impl Program {
                 .strip_prefix(format!("{action}\n").as_bytes())
                 .ok_or("operation did not run")?;
         }
-        let (state, screen) = screen::decode(bytes)?;
+        let component_packet = bytes.strip_prefix(b"YC1\n");
+        let (state, screen) = screen::decode(component_packet.unwrap_or(bytes))?;
+        let components = component_packet.is_some();
+        if components {
+            components::validate(&state)?;
+        }
         let registered_press = self.tools.iter().any(|tool| tool.name == "press");
         for node in screen::walk(&screen) {
             match node {
@@ -299,7 +306,11 @@ impl Program {
                 _ => {}
             }
         }
-        Ok(Frame { state, screen })
+        Ok(Frame {
+            components,
+            state,
+            screen,
+        })
     }
 }
 

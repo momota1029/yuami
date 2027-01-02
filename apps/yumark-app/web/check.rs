@@ -78,6 +78,7 @@ fn published_apps() -> Result<()> {
         ("variance", Some("--precompute")),
         ("studio", Some("--standalone")),
         ("counters", Some("--standalone")),
+        ("components", Some("--standalone")),
     ] {
         run(Command::new(APP)
             .arg("web")
@@ -113,6 +114,7 @@ fn published_apps() -> Result<()> {
         ("book", 2),
         ("studio", 0),
         ("counters", 0),
+        ("components", 0),
         ("latency", 2),
         ("variance", 0),
         ("reload", 0),
