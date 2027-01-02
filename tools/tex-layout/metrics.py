@@ -436,15 +436,23 @@ def generate():
     skews = {}
     corrections = {}
 
+    # Key bold OMS metrics by the matching private companion slot.
+    # The source and PDF glyph always keep their original character.
+    def key(ch):
+        return f"'\\u{{{ord(ch):x}}}'" if ord(ch) >= 0xF0180 else repr(ch)
+
     def advances(ch, font, index, sizes):
         metrics = [read_metrics(font + str(n))[0][index] for n in sizes]
         advance = tuple(w + italic for w, _, _, italic in metrics)
-        widths.setdefault(advance, []).append(repr(ch))
+        widths.setdefault(advance, []).append(key(ch))
         correction = tuple(m[3] for m in metrics)
         if any(correction):
-            corrections.setdefault(correction, []).append(repr(ch))
+            corrections.setdefault(correction, []).append(key(ch))
 
     names = lookup()
+    for family, index in list(names.values()):
+        if family == "cmsy":
+            names[chr(0xF0180 + index)] = ("cmbsy", index)
     for ch, (font, index) in sorted(names.items()):
         large = 12 if font in ("cmr", "cmmi", "cmbx") else 10
         # umsa.fd, umsb.fd and ueuf.fd use <-6>, <6-8> and <8-> even when
@@ -468,17 +476,17 @@ def generate():
                 assert abs(h / (1 << 20) - expected) < 0.00001, (font, n, ch)
             if depth == 194:
                 assert abs(d / (1 << 20) - 0.194444) < 0.00001, (font, n, ch)
-        edges.setdefault(tuple(extents), []).append(repr(ch))
+        edges.setdefault(tuple(extents), []).append(key(ch))
         # omlcmm.fd and omscmsy.fd specify the skewchar. The kern
         # against that slot shifts an accent on a single math character.
-        skew = {"cmmi": 127, "cmmib": 127, "cmsy": 48}.get(font)
+        skew = {"cmmi": 127, "cmmib": 127, "cmsy": 48, "cmbsy": 48}.get(font)
         if skew is not None:
             shifts = tuple(round(read_metrics(font+str(n))[1].get((index, skew), 0)
                                  * 1_000_000 / (1 << 20)) for n in sizes)
             if any(shifts):
-                skews.setdefault(shifts, []).append(repr(ch))
+                skews.setdefault(shifts, []).append(key(ch))
         advances(ch, font, index, sizes)
-        yield f"        '{ch}' => {records},"
+        yield f"        {key(ch)} => {records},"
         # OT1 operators and bold OML use distinct shapes in lmodern.
         # Normal OML and OMS metrics coincide at this precision.
         name = {"cmr": "rm-lmr", "cmss": "rm-lmss", "cmbx": "rm-lmbx", "cmmib": "lmmib",

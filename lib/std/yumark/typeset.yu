@@ -1945,6 +1945,13 @@ my horizontal_space(f: metrics, word: str) =
                 [value,unit] -> math_length f value unit 10
                 _ -> builtin::abort "invalid horizontal space"
         _ -> builtin::abort "invalid horizontal space"
+// jsclasses sets arraycolsep and arrayrulewidth in class points.
+// In nomag* the optical em keeps the unscaled size while the text em
+// grows. Explicit row gaps in pt still refer to physical points.
+my array_dimension(f: metrics, n: int) =
+    if f.tex and f.alphabet == "" and f.article_pitch == 0 and f.design > 0:
+        std::int::div(n*1000 + half f.design, f.design)
+    else: physical f n
 // amsart defines the array strut with the current size's baseline.
 // At 11pt the font is actually 10.95pt and the baseline is 13pt.
 my array_pitch(f: metrics) =
@@ -1966,8 +1973,8 @@ my array_box(f: metrics, cells: list int, base: int, cols: int, rows: int, mark:
     my (found,columns,boundaries) = builtin::str_partition spec " "
     my settings = builtin::str_decimals: boundaries.split " "
     if not found or not (builtin::length settings == 3*(rows+1)): builtin::abort "invalid array rows"
-    my weight = maximum 1 (physical f 400)
-    my padding = physical f 5000
+    my weight = maximum 1 (array_dimension f 400)
+    my padding = array_dimension f 5000
     my $left = []
     my $right = []
     my $align = []
@@ -2146,7 +2153,7 @@ my matrix_rows(f: metrics, size, cells: list int, base, cols, rows, compact, sma
     // smallmatrix places \thickspace in text mode between columns.
     my column_gap = if small: std::int::div((text_quad f)*2777+5000,10000)
         else if aligned: 0 else if not f.tex: scaled size 800
-        else if flush_left: text_quad f else: physical f 10000
+        else if flush_left: text_quad f else: array_dimension f 10000
     my (small_pitch,small_skip) = if small: smallmatrix_skips f else: (0,0)
     my strut = if flush_left: scaled pitch 1200 else: pitch
     my h = scaled strut 700 - (if js_align: 150 else if ams_align: physical f 1500 else: 0)
@@ -2585,6 +2592,14 @@ my bold_symbol(s: str) =
         not ("𝒛" < s) or (not (s < "𝜜") and not ("𝜴" < s) and not (s == "𝜭")) or
             (not (s < "𝜶") and not ("𝝎" < s)) or (not (s < "𝝐") and not ("𝝕" < s))
     else: false
+// A bold OMS glyph has a separate slot but the same Unicode as the
+// regular glyph. Older hosts omit the marker before the advance bank.
+my bold_oms_slot(f: metrics, level, text: str) =
+    my base = find_slot text
+    my (bank,_) = glyph_bank f base: glyph_index f base
+    if bank >= 34 and data[bank-18] == (-3) and data[bank-33] == (-4):
+        data[bank-34] + maximum 0 (level-1)
+    else: (-1)
 // Handle the composed TeX relations before the general token. A
 // relation that uses its own glyph bypasses slide substitutions.
 my ordinary_token(f: metrics, level, tag: str, text: str, in_slide, heavy, relation) =
@@ -2605,7 +2620,11 @@ my ordinary_token(f: metrics, level, tag: str, text: str, in_slide, heavy, relat
         my lua = f.alphabet == "ja-latin-sansmath" or f.alphabet == "ja-latin-serifmath"
         variable_box (em_at f level) entry lua
     else:
-        my b = token f level (if dots: "mo" else: tag) (if dots: "." else: text)
+        my variant = if heavy and f.tex and not in_slide and text.len == 1:
+            bold_oms_slot f level text
+        else: (-1)
+        my b = if variant < 0: token f level (if dots: "mo" else: tag) (if dots: "." else: text)
+            else: glyph f (em_at f level) variant
         // A heavy highlight uses \bm for the complete expression.
         // Its letters remain character nuclei for their own scripts.
         if f.tex and not slide and not heavy and tag == "mi" and bold_symbol text:
@@ -4498,7 +4517,15 @@ my compose_math(a: [math_job] _, refs: list str, mathtools: bool, amsfonts:bool,
         my fine = flow and tex and wrap and level == 0 and design > 0 and
             (alphabet == "ams" or (alphabet == "" and pitch == 0))
         my accents = tex and design > 0 and tex_math_spacing alphabet (pitch > 0) and source.contains("<mo class='wide'")
-        my f = metrics {slot:slot,offset:offset,body:body,roman:roman,pt:pt,design:design,levels:tex_levels_for(design),tex:tex,alphabet:alphabet,inline_js:inline_js,mathtools:mathtools,article_pitch:pitch,measure:measure,ptex_zw:ptex_zw,js_jot:js_jot,fine:fine,accents:accents}
+        // With nomag* the physical \small and \LARGE sizes fall outside
+        // fontmath.ltx's declarations. LaTeX computes .7 and .5 scripts
+        // before jsclasses selects the unscaled Computer Modern designs.
+        my levels = if inline_js and pitch == 0 and not (pt == design) and (design == 9000 or design == 17280):
+            my script = scaled 700 design
+            my nested = half design
+            tex_levels {script:script,nested:nested,main_index:tex_design(design),script_index:tex_design(script),nested_index:tex_design(nested)}
+        else: tex_levels_for design
+        my f = metrics {slot:slot,offset:offset,body:body,roman:roman,pt:pt,design:design,levels:levels,tex:tex,alphabet:alphabet,inline_js:inline_js,mathtools:mathtools,article_pitch:pitch,measure:measure,ptex_zw:ptex_zw,js_jot:js_jot,fine:fine,accents:accents}
         my mode = if tex: if wrap: 3 else: 2 else: if wrap: 1 else: 0
         my first = drawing::cursor()
         my style = if pitch > 0: alphabet+"+article"+pitch.show

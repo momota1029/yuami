@@ -626,23 +626,36 @@ fn mixed_literals(strings: &mut BTreeSet<String>, latin: &mut BTreeSet<String>) 
         }
         let body = text.strip_suffix(JFM_STOPS).unwrap_or(text);
         let stop = &text[body.len()..];
+        let letter = |c: char| japanese(c) && c.is_alphabetic();
         if (stop.is_empty() && !mixed_text(text))
-            || !body.chars().all(|c| {
+            || !body.char_indices().all(|(i, c)| {
                 c.is_ascii_alphanumeric()
                     || matches!(c, ' ' | '-')
-                    || japanese(c) && c.is_alphabetic()
+                    || letter(c)
+                    || JFM_STOPS.contains(&c)
+                        && body[..i].ends_with(letter)
+                        && body[i + c.len_utf8()..].starts_with(letter)
             })
         {
             continue;
         }
         let mut runs = Vec::new();
         let mut rest = body;
-        let mut previous_blank = true;
+        let mut suppress_gap = true;
         while let Some(first) = rest.chars().next() {
             let east = japanese(first);
-            let at = rest.find(|c| japanese(c) != east).unwrap_or(rest.len());
+            // Between Japanese letters a half-zw stop and its JFM glue
+            // together occupy one zw. Shape it independently to avoid
+            // OpenType pair kerning, leaving both adjacent gaps empty.
+            let medial = JFM_STOPS.contains(&first);
+            let at = if medial {
+                first.len_utf8()
+            } else {
+                rest.find(|c| japanese(c) != east || JFM_STOPS.contains(&c))
+                    .unwrap_or(rest.len())
+            };
             let (run, tail) = rest.split_at(at);
-            let gap = if previous_blank || first == ' ' {
+            let gap = if suppress_gap || first == ' ' || medial {
                 0
             } else {
                 250
@@ -654,7 +667,7 @@ fn mixed_literals(strings: &mut BTreeSet<String>, latin: &mut BTreeSet<String>) 
             } else {
                 latin.insert(run.to_owned());
             }
-            previous_blank = run.ends_with(' ');
+            suppress_gap = medial || run.ends_with(' ');
             rest = tail;
         }
         if !stop.is_empty() {
@@ -1207,6 +1220,22 @@ mod tests {
             ]
         );
         assert!(strings.contains("Borel") && strings.contains("は") && strings.contains(" A"));
+    }
+
+    #[test]
+    fn japanese_medial_marks_keep_mixed_text_at_the_class_scale() {
+        for stop in super::JFM_STOPS {
+            let mut strings = [format!("選び{stop}ある "), format!("和{stop}A")].into();
+            let mut latin = Default::default();
+            let runs = super::mixed_literals(&mut strings, &mut latin);
+            assert_eq!(
+                runs,
+                [format!(
+                    "js:選び{stop}ある <0:0:選び\t0:0:{stop}\t0:0:ある\t0:rm: "
+                )]
+            );
+            assert!(strings.contains(&stop.to_string()) && latin.contains(" "));
+        }
     }
 
     #[test]

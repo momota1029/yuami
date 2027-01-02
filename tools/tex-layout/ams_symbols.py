@@ -72,6 +72,13 @@ def math_faces(directory):
                 # LaTeX uses cmsy10 scaled up at 12 pt.
                 continue
             yield directory / f"{family}{points}.pfb", 0xF0000 + 512 * design + 128 * face
+        # The fourth CM family is bold OMS. Like cmsy, the 12 pt
+        # design uses a scaled 10 pt font. Small designs are optional.
+        if points < 12:
+            folder = directory if points == 10 else directory.parent / "cmextra"
+            font = folder / f"cmbsy{points}.pfb"
+            if font.is_file():
+                yield font, 0xF0180 + 512 * design
     # Keep the TeX origin near the top of each delimiter or integral.
     # Minimal AMSFonts installations may lack the smaller OMX designs.
     yield directory / "cmex10.pfb", 0xF1000

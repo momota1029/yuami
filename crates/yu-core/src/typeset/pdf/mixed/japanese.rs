@@ -2605,14 +2605,20 @@ impl PageStyle {
             self.latin_size(self.em * 0.8) * 1.062515
         } else if small {
             self.latin_size(self.em * 0.9) * 1.027771
+        } else if (role == Title || role == Headline && self.fixed_design && !self.lua)
+            && factor == 1.728
+            && self.xe == 0
+            && !self.modern
+            && !self.bx_xe
+        {
+            // jsclasses sets \xkanjiskip to 1/4 of cmr17's quad at
+            // \LARGE. The headline's later \bfseries changes the glyphs
+            // but does not reset the glue at Japanese/math boundaries.
+            self.latin_size(self.em * factor) * 0.917237
         } else if role == Headline {
             self.latin_size(self.em * 1.728) * 1.125
         } else if matches!(role, Section | Subsection) && factor > 1. {
             self.latin_size(self.em * factor) * 0.9791565
-        } else if role == Title && factor == 1.728 && self.xe == 0 && !self.modern && !self.bx_xe {
-            // jsclasses ends \LARGE inside the title paragraph. pTeX
-            // uses one quarter of cmr17's quad at script boundaries.
-            self.latin_size(self.em * factor) * 0.917237
         } else if role == Date && front.is_none() && self.xe == 0 && !self.modern && !self.bx_xe {
             // jsclasses ends the paragraph *after* the \large group.
             // pTeX therefore inserts normal xkanjiskip between digits

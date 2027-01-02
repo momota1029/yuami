@@ -47,7 +47,17 @@ impl Designs {
             }
             if let Some(slot) = tex_metrics::optical_slot(table.glyphs[i].symbol) {
                 *designs = std::array::from_fn(|d| {
-                    font.glyph_index(address(slot, d)).map_or(0, |id| id.0)
+                    let regular = address(slot, d);
+                    if table.bold_slots.contains(&i) {
+                        // The optional fourth CM family has the same
+                        // designs as CMSY. Older companions retain the
+                        // regular outline at the bold TFM advance.
+                        let bold = char::from_u32(regular as u32 + 128).unwrap();
+                        if let Some(id) = font.glyph_index(bold) {
+                            return id.0;
+                        }
+                    }
+                    font.glyph_index(regular).map_or(0, |id| id.0)
                 });
             }
         }
@@ -147,6 +157,20 @@ mod tests {
             faces.glyph(0, slot('𝑥'), 10.)
         );
         let companion = Face::parse(&font, 0).unwrap();
+        let bold = tables[0]
+            .bold_slots
+            .clone()
+            .find(|&i| tables[0].glyphs[i].symbol == '∈')
+            .unwrap();
+        for (n, pt) in [5., 6., 7., 8., 9., 10., 12.].into_iter().enumerate() {
+            let c = address(256 + 50, n);
+            let heavy = char::from_u32(c as u32 + 128).unwrap();
+            let expected = companion
+                .glyph_index(heavy)
+                .or_else(|| companion.glyph_index(c))
+                .unwrap();
+            assert_eq!(faces.glyph(0, bold, pt), Some((0, expected.0)));
+        }
         // Check each family independently against the file's actual cmap.
         // Old or partial bundles must fall back only for the missing designs.
         for (c, base) in [('⊞', 0xf1201), ('𝕂', 0xf12cb), ('𝔄', 0xf1341)] {

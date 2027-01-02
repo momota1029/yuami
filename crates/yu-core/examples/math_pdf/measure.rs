@@ -87,7 +87,19 @@ pub(super) fn matches_name(face: &Face<'_>, expected: &str) -> bool {
     })
 }
 
+// A bold OMS atom uses the fourth optical family. Its internal TFM key
+// is the 5 pt companion address, never a source character or PDF text.
+fn bold_oms(c: char) -> Option<char> {
+    let slot = tex_metrics::optical_slot(c)?;
+    if (256..384).contains(&slot) {
+        char::from_u32(0xf0000 + 128 + slot)
+    } else {
+        None
+    }
+}
+
 pub struct Table {
+    bold_slots: std::ops::Range<usize>,
     /// Start of the TeX slot directory in extra, for the standard math face.
     optical_directory: Option<usize>,
     pub script: Option<script::ScriptFace>,
@@ -100,15 +112,22 @@ pub struct Table {
 }
 
 impl Table {
-    pub(super) fn inline_advance(&self, slot: usize, design: usize) -> Option<f64> {
+    fn metric_key(&self, slot: usize) -> Option<char> {
         let c = self.glyphs.get(slot)?.symbol;
-        let fix = tex_metrics::advances(c)?[design];
+        if self.bold_slots.contains(&slot) {
+            bold_oms(c)
+        } else {
+            Some(c)
+        }
+    }
+
+    pub(super) fn inline_advance(&self, slot: usize, design: usize) -> Option<f64> {
+        let fix = tex_metrics::advances(self.metric_key(slot)?)?[design];
         Some(f64::from(fix) * 1000. / 1_048_576.)
     }
 
     pub(super) fn inline_italic(&self, slot: usize, design: usize) -> Option<f64> {
-        let c = self.glyphs.get(slot)?.symbol;
-        let fix = tex_metrics::italic(c)[design];
+        let fix = tex_metrics::italic(self.metric_key(slot)?)[design];
         Some(f64::from(fix) * 1000. / 1_048_576.)
     }
 
@@ -293,6 +312,7 @@ pub fn table(data: &[u8], symbols: &str, layout: bool) -> Result<Table, String> 
     }
     let mut extra = Vec::new();
     let mut optical_directory = None;
+    let mut bold_slots = 0..0;
     if layout {
         // The library chooses the script size and vertical variant. All
         // distances and both scale factors use 1000 as the unit.
@@ -549,6 +569,20 @@ pub fn table(data: &[u8], symbols: &str, layout: bool) -> Result<Table, String> 
         // share one Unicode scalar without changing the input alphabet.
         stack_data.push(alternate.map_or(-1, |i| i as i32));
         stack_data.extend(tex_metrics::VARNOTHING.into_iter().flatten());
+        // \bm switches the symbols family as well as letters and digits.
+        // Retain the original Unicode and the fallback ssty designs.
+        let mut bold = vec![-1; count];
+        let first = glyphs.len();
+        for i in 0..count {
+            if bold_oms(glyphs[i].symbol).is_some() {
+                bold[i] = glyphs.len() as i32;
+                glyphs.push(glyphs[i]);
+                for &script in &stack_data[6 + 2 * i..8 + 2 * i] {
+                    glyphs.push(glyphs[script as usize]);
+                }
+            }
+        }
+        bold_slots = first..glyphs.len();
         let anchors = info.and_then(|i| i.top_accent_attachments);
         let extended = info.and_then(|i| i.extended_shapes);
         for g in &glyphs {
@@ -583,9 +617,17 @@ pub fn table(data: &[u8], symbols: &str, layout: bool) -> Result<Table, String> 
         // The zero-advance CMSY slash is a combining mark in Unicode.
         // Give its private slot a TFM bank and the optical companion
         // outline just like a base glyph, without adding it to SYMBOLS.
-        for i in (0..count).chain(usize::try_from(overlay).ok()) {
-            let base = &glyphs[i];
-            let Some(records) = tex_metrics::dimensions(base.symbol) else {
+        for i in (0..count)
+            .chain(usize::try_from(overlay).ok())
+            .chain(bold_slots.clone().step_by(3))
+        {
+            let symbol = glyphs[i].symbol;
+            let key = if bold_slots.contains(&i) {
+                bold_oms(symbol).ok_or("missing bold OMS metric key")?
+            } else {
+                symbol
+            };
+            let Some(records) = tex_metrics::dimensions(key) else {
                 continue;
             };
             // Store one bank of optical designs per character. Each script
@@ -594,18 +636,22 @@ pub fn table(data: &[u8], symbols: &str, layout: bool) -> Result<Table, String> 
             // for newtxmath. A negative word before that marks a second
             // bank for Latin Modern. Older tables have a nonnegative
             // advance, correction or directory entry at that position.
-            let latin = tex_metrics::lmodern(base.symbol);
+            let latin = tex_metrics::lmodern(key);
+            if i < count && bold[i] >= 0 {
+                // The optional slot precedes the existing advance bank.
+                directory.extend([bold[i], -4]);
+            }
             // Preserve the original bank offsets used by older readers.
             // The sentinel precedes the Latin Modern and newtx flags.
-            if let Some(edges) = tex_metrics::edges(base.symbol) {
+            if let Some(edges) = tex_metrics::edges(key) {
                 // Accent selection compares unrounded advances. A 1/1000
                 // em grid can put the same word on either side of two em.
-                if let Some(advances) = tex_metrics::advances(base.symbol) {
+                if let Some(advances) = tex_metrics::advances(key) {
                     directory.extend(
                         advances
                             .map(|fix| (f64::from(fix) * 1_000_000. / 1_048_576.).round() as i32),
                     );
-                    directory.extend(tex_metrics::skew(base.symbol).unwrap_or_default());
+                    directory.extend(tex_metrics::skew(key).unwrap_or_default());
                     directory.push(-3);
                 }
                 directory.extend(edges);
@@ -614,10 +660,15 @@ pub fn table(data: &[u8], symbols: &str, layout: bool) -> Result<Table, String> 
             directory.extend([-i32::from(latin.is_some()), -1]);
             let bank = tex + directory.len() as i32;
             directory.extend([0, 1, 2]);
-            let levels = if i < count { 3 } else { 1 };
+            let levels = if i < count || bold_slots.contains(&i) {
+                3
+            } else {
+                1
+            };
             for level in 0..levels {
                 let slot = match level {
                     0 => i,
+                    _ if bold_slots.contains(&i) => i + level,
                     _ => stack_data[6 + 2 * i + level - 1] as usize,
                 };
                 if directory[1 + slot] == 0 {
@@ -648,6 +699,7 @@ pub fn table(data: &[u8], symbols: &str, layout: bool) -> Result<Table, String> 
             i32::try_from(metrics + 4 * glyphs.len()).map_err(|_| "large MATH table")?;
     }
     Ok(Table {
+        bold_slots,
         optical_directory,
         script: None,
         bar_bounds: face
@@ -681,6 +733,19 @@ fn ams_symbols_and_euler_follow_the_latex_size_ranges() {
     assert_eq!(tex_metrics::dimensions('□').unwrap()[3][1], 675);
     let digits = tex_metrics::dimensions('0').unwrap();
     assert_ne!(digits[3], digits[5]);
+}
+
+#[test]
+fn bold_oms_preserves_symbol_encodings_and_optical_designs() {
+    assert!(bold_oms('a').is_none() && bold_oms('ℝ').is_none());
+    for c in ['∈', '𝒜', '⊕', '∧', '→'] {
+        let key = bold_oms(c).unwrap();
+        let records = tex_metrics::dimensions(key).unwrap();
+        assert_ne!(records[0][0], records[5][0]);
+        assert_eq!(records[5], records[6]);
+        assert!(tex_metrics::edges(key).is_some() && tex_metrics::advances(key).is_some());
+        assert_ne!(records[5][0], tex_metrics::dimensions(c).unwrap()[5][0]);
+    }
 }
 
 #[test]

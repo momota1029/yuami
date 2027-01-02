@@ -5123,6 +5123,26 @@ $$ A = cases(B & C, D & E) wide F $$
     compare_math_anchors(root, tool, yu, tex, list("ABCDEFLGHIJKLM"), .12)
 
 
+def check_japanese_medial_stops(root, tool):
+    # The final Roman blank must not change the scale of Japanese
+    # words separated by a JFM comma or full stop.
+    tex = HEAD_LIST_TEX.split("上の結果")[0] + r"""前。
+\[
+\text{条件を選び，ある }a\text{ で }x
+\]
+\[
+\text{右辺。左辺 }y
+\]
+\end{document}"""
+    yu = HEAD_LIST_YU.split("上の結果")[0] + r"""前。
+
+$$ "条件を選び，ある "a" で "x $$
+
+$$ "右辺。左辺 "y $$
+"""
+    compare_math_anchors(root, tool, yu, tex, list("。条件を選び,あるaでx右辺。左辺y"), .10)
+
+
 def check_japanese_math_period(root, tool):
     # The period interrupts only the preceding inter-script gap.
     tex = HEAD_LIST_TEX.split("上の結果")[0] + r"""前。
@@ -5214,6 +5234,24 @@ $$ focus(Q_i(z)) $$
 """
     yu = yu.split("先。")[0] + '先。$ focus(b_(limits("min"))) = limits("min")_j b_j $。\n'
     compare_math_anchors(root, tool, yu, tex, list("先bmin=minjbj"), .05)
+
+    # Bold OMS symbols share Unicode with the regular family. Check
+    # the advances inside a highlight and the following regular text.
+    tex = tex.split("先。")[0] + r"""先。
+\[
+  u\begingroup\setlength{\fboxsep}{2.5pt}\colorbox{yellow}{$\bm{a\in\mathcal{A}}$}\endgroup v
+  \quad w\begingroup\setlength{\fboxsep}{2.5pt}\colorbox{yellow}{$\bm{x_{b\in\mathcal{B}}}$}\endgroup y
+\]
+後。
+\end{document}
+"""
+    yu = yu.split("先。")[0] + """先。
+
+$$ u focus(a in cal(A)) v quad w focus(x_(b in cal(B))) y $$
+
+後。
+"""
+    compare_math_anchors(root, tool, yu, tex, list("先uavwxby後"), .10)
 
 
 def check_claim_line(root, tool):
@@ -6237,6 +6275,30 @@ def check_centered_sketch(root, tool):
         raise ValueError(widths)
 
 
+def check_js_array_spacing(root, tool):
+    # nomag* scales the class lengths, including arraycolsep in both
+    # array and matrix. The explicit 3pt row gap remains unscaled.
+    tex = HEAD_LIST_TEX.split("上の結果")[0].replace("11pt", "11pt,nomag*") + r"""前。
+\[
+\begin{array}{rcccccc}
+a & b & c & d & e & f & g \\[3pt]
+  &   & h & i & j & k & l
+\end{array}
+\]
+\[
+\begin{matrix}m & n & o & p & q\end{matrix}
+\]
+\end{document}"""
+    yu = HEAD_LIST_YU.split("上の結果")[0].replace(
+        "size=11,", "size=11, magnify=false, fixed=true,") + r"""前。
+
+$$ array("rcccccc"; a & b & c & d & e & f & g; rowgap(3); & & h & i & j & k & l) $$
+
+$$ matrix(m,n,o,p,q) $$
+"""
+    compare_math_anchors(root, tool, yu, tex, list("abcdefghijklmnopq"), .10)
+
+
 def check_arrays(root, tool, inline):
     # jsclasses keeps its 16pt text pitch inside inline math, but uses
     # 12pt in everydisplay. The same array has different row heights.
@@ -6618,6 +6680,8 @@ def main():
         check_js_alignment_columns(Path(folder), str(Path(tool).resolve()))
         check_math_offsets_and_long_negation(Path(folder), str(Path(tool).resolve()))
         check_cases_skip_in_theorem(Path(folder), str(Path(tool).resolve()))
+        check_js_array_spacing(Path(folder), str(Path(tool).resolve()))
+        check_japanese_medial_stops(Path(folder), str(Path(tool).resolve()))
         check_japanese_math_period(Path(folder), str(Path(tool).resolve()))
         check_japanese_fraction_edges(Path(folder), str(Path(tool).resolve()))
         check_bold_scripts(Path(folder), str(Path(tool).resolve()))
