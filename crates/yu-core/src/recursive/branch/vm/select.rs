@@ -48,7 +48,9 @@ enum Decoded {
     Binary(Binary),
 }
 
+mod literals;
 mod rows;
+pub(crate) use literals::Literals;
 
 #[derive(Clone)]
 pub(crate) enum Selection {
@@ -72,6 +74,7 @@ impl Program {
             return;
         }
         let image = &self.executable.0;
+        let mut text = 0;
         let mut fields = Vec::new();
         let mut open: Option<(Assignment, bool)> = None;
         // The last iteration flushes a run ending at the end of the tape.
@@ -81,6 +84,7 @@ impl Program {
             let next = match steps.get(pc).and_then(|step| decode(image, step, &private)) {
                 Some(Decoded::Lane(lane, lists)) => Some((lane, lists)),
                 Some(Decoded::Binary(op)) => {
+                    text += usize::from(matches!(op.inputs, Inputs::TextEq { .. }));
                     steps[pc] = Step::Binary(op);
                     None
                 }
@@ -114,6 +118,9 @@ impl Program {
             if let Some((head, _)) = next {
                 fields.push(head.sources);
             }
+        }
+        if text >= 2 {
+            Literals::prepare(steps);
         }
     }
 }
@@ -485,6 +492,17 @@ impl Program {
         let mut original = steps.to_vec();
         for (pc, step) in steps.iter().enumerate() {
             let assignment = match step {
+                Step::Literals(plan) => {
+                    let eval = Step::Eval(plan.first as usize);
+                    let head = plan.replay(&steps[pc + 1..])?;
+                    if decode(self.image(), &eval, &private)?
+                        != Decoded::Binary(head.replay(self.image())?)
+                    {
+                        return None;
+                    }
+                    original[pc] = eval;
+                    continue;
+                }
                 Step::Binary(op) => {
                     let eval = Step::Eval(op.to as usize);
                     if decode(self.image(), &eval, &private)?

@@ -1,0 +1,34 @@
+--- a/crates/yu-core/src/recursive/branch/vm/select.rs
++++ b/crates/yu-core/src/recursive/branch/vm/select.rs
+@@ -496,6 +496,8 @@
+                     let eval = Step::Eval(plan.first as usize);
+-                    let Decoded::Binary(head) = decode(self.image(), &eval, &private)? else {
++                    let head = plan.replay(&steps[pc + 1..])?;
++                    if decode(self.image(), &eval, &private)?
++                        != Decoded::Binary(head.replay(self.image())?)
++                    {
+                         return None;
+-                    };
+-                    plan.replay(head, &steps[pc + 1..])?;
++                    }
+                     original[pc] = eval;
+--- a/crates/yu-core/src/recursive/branch/vm/select/literals.rs
++++ b/crates/yu-core/src/recursive/branch/vm/select/literals.rs
+@@ -129,5 +129,15 @@
+     #[cfg(test)]
+-    pub(super) fn replay(&self, head: Binary, suffix: &[Step]) -> Option<()> {
++    pub(super) fn replay(&self, suffix: &[Step]) -> Option<Binary> {
++        let Key { len, bytes } = *self.keys.first()?;
++        let head = Binary {
++            to: self.first,
++            inputs: Inputs::TextEq {
++                left: self.input,
++                len,
++                bytes,
++            },
++            op: Op::TextEq,
++        };
+         let prefix = suffix.get(..self.width() - 1)?;
+-        (Self::read(head, prefix)? == *self).then_some(())
++        (Self::read(head, prefix)? == *self).then_some(head)
+     }

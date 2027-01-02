@@ -352,6 +352,13 @@ pub(crate) enum Step {
         first: usize,
         value: usize,
     },
+    Literals(
+        #[cfg_attr(
+            all(feature = "syntax", feature = "pdf", not(target_family = "wasm")),
+            serde(with = "crate::recursive::branch::vm::print_skip")
+        )]
+        select::Literals,
+    ),
 }
 
 #[cfg(feature = "syntax")]
@@ -489,7 +496,11 @@ impl Program {
                         || (mask(result + 1 + width) == Some(super::Union::atom(super::Base::Int))
                             && mask(result + 2 + width) == text))
             }
-            Step::Select(_) | Step::Assign(_) | Step::Binary(_) | Step::Sum(_) => false,
+            Step::Select(_)
+            | Step::Assign(_)
+            | Step::Binary(_)
+            | Step::Sum(_)
+            | Step::Literals(_) => false,
             Step::Eval(i) => kind(i) == handlers::Kind::Scalar && mask(i).is_some(),
             Step::EvalRange { start, end } => {
                 start < end
@@ -755,9 +766,19 @@ impl Program {
                     ref rule,
                     mode,
                 } => {
-                    let Value::Text(text) = machine.stack.get(input)?.atom()?.value.clone() else {
+                    let Value::Text(text) = &machine.stack.get(input)?.atom()?.value else {
                         return None;
                     };
+                    if mode == super::recognizer::Mode::Whole
+                        && let Some(token) = rule.whole_token()
+                    {
+                        let bit = text.as_ref() == token;
+                        choices
+                            .destination(&mut machine.stack, result)?
+                            .write_bit(bit);
+                        continue;
+                    }
+                    let text = text.clone();
                     let found = rule.run(&text, mode);
                     if mode == super::recognizer::Mode::Prefix {
                         let pos = result + 1 + rule.width(mode);
@@ -778,9 +799,28 @@ impl Program {
                 Step::Select(ref run) => {
                     pc += run.execute(&exe.0, &mut machine.stack, &mut choices)? - 1;
                 }
-                Step::Eval(_) | Step::Sum(_) | Step::Binary(_) | Step::EvalRange { .. } => {
+                Step::Eval(_)
+                | Step::Sum(_)
+                | Step::Binary(_)
+                | Step::Literals(_)
+                | Step::EvalRange { .. } => {
                     let range = match *step {
                         Step::Eval(i) => i..i + 1,
+                        Step::Literals(ref plan) => {
+                            if !OBSERVE_PRIVATE
+                                && let Some(width) = plan.execute(
+                                    &exe.0,
+                                    &mut machine.stack,
+                                    &mut choices,
+                                    steps.len() - pc + 1,
+                                )
+                            {
+                                pc += width - 1;
+                                continue;
+                            }
+                            let i = plan.first as usize;
+                            i..i + 1
+                        }
                         Step::Binary(ref op) => {
                             let i = op.to as usize;
                             i..i + 1

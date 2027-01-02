@@ -1,0 +1,24 @@
+// Keep this workload in Script. The handle is closed before the loop.
+my h = std::io::float_rows::create()
+std::io::float_rows::close h
+
+// "café" has a combining accent. Only "café" should match.
+my tags = ["mtr","sectional","表","mrow","行","mtd","λ","café","注","mrow!","grid","section","表題","café","?","列"]
+my $total = 0
+for i in 0..<256:
+    for j in 0..<16:
+        my tag = tags[j]
+        my hit = case tag:
+            "mrow" -> true
+            "section" -> true
+            "mtd" -> true
+            "mtr" -> true
+            "grid" -> true
+            "表" -> true
+            "行" -> true
+            "列" -> true
+            "λ" -> true
+            "café" -> true
+            _ -> false
+        if hit: &total += j+1
+say $total

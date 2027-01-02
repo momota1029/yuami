@@ -26,7 +26,7 @@ fn texts() -> Program {
     .unwrap()
 }
 
-fn run(code: &Program, tape: &Tape, private: impl Fn(usize) -> bool) -> Vec<Value> {
+pub(super) fn run(code: &Program, tape: &Tape, private: impl Fn(usize) -> bool) -> Vec<Value> {
     let mut output = vec![];
     let result = code.run_session::<false>(
         tape,

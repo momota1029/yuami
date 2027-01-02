@@ -125,3 +125,47 @@ fn nested_search_agrees_with_individual_retries_on_all_short_binary_strings() {
         }
     }
 }
+
+#[test]
+fn whole_token_requires_one_unsaved_literal() {
+    let samples = [
+        "",
+        "a",
+        "a\0",
+        "e",
+        "e\u{301}",
+        "é",
+        "\r",
+        "\r\n",
+        "👩",
+        "👩‍🔬",
+    ];
+    for token in samples {
+        let item = || Item {
+            atom: Atom::Token(token.into()),
+            save: None,
+            repeat: Repeat::One,
+        };
+        let mut rule = Rule {
+            names: vec![],
+            positional: 0,
+            alternatives: vec![vec![item()]],
+        };
+        for text in samples {
+            assert_eq!(rule.whole_token() == Some(text), rule.whole(text).is_some());
+        }
+        rule.alternatives.push(vec![item()]);
+        assert_eq!(rule.whole_token(), None);
+        rule.alternatives.pop();
+        rule.alternatives[0][0].repeat = Repeat::Optional;
+        assert_eq!(rule.whole_token(), None);
+        rule.alternatives[0][0] = Item {
+            save: Some(0),
+            ..item()
+        };
+        assert_eq!(rule.whole_token(), None);
+        rule.alternatives[0][0] = item();
+        rule.names.push("capture".into());
+        assert_eq!(rule.whole_token(), None);
+    }
+}

@@ -87,6 +87,25 @@ impl Rule {
             }
     }
 
+    // Only a full match against one unsaved token is plain equality.
+    // Prefix recognition also reports a position and failure label.
+    pub(super) fn whole_token(&self) -> Option<&str> {
+        let [seq] = self.alternatives.as_slice() else {
+            return None;
+        };
+        let [
+            Item {
+                atom: Atom::Token(token),
+                save: None,
+                repeat: Repeat::One,
+            },
+        ] = seq.as_slice()
+        else {
+            return None;
+        };
+        (self.names.is_empty() && self.positional == 0).then_some(token)
+    }
+
     pub(crate) fn whole<'s>(&self, text: &'s str) -> Option<Captures<'s>> {
         self.run(text, Mode::Whole).fields
     }
