@@ -38,7 +38,7 @@ pub(in super::super) struct Marks {
 
 pub(in super::super) struct PageData<'a, 'b, 'c> {
     pub book: &'a Book,
-    pub folios: &'a super::Folios<'a>,
+    pub folio: Option<&'a (String, f32)>,
     pub rows: &'a [Row],
     pub paragraphs: &'a [Paragraph],
     pub destinations: &'a [Option<(usize, Point)>],
@@ -100,6 +100,35 @@ pub(in super::super) struct Line<S> {
     runs: Vec<(S, usize, f32, f32, Vec<krilla::text::KrillaGlyph>)>,
     width: f32,
     color: [u8; 3],
+}
+
+// Shape the footer before layout decorations so the folio can reserve
+// space. Paint it after the body, in the order used by text selection.
+#[derive(Default)]
+pub(in super::super) struct Footer<'a> {
+    bottom: f32,
+    folio: Option<(f32, Line<&'a str>)>,
+    entries: Vec<FooterEntry<'a>>,
+}
+
+struct FooterEntry<'a> {
+    x: f32,
+    label: Line<&'a str>,
+    link: Option<(Rect, usize, Point)>,
+}
+
+impl Footer<'_> {
+    pub(in super::super) fn draw(self, canvas: &mut dyn Page) {
+        for entry in self.entries {
+            entry.label.draw(canvas, entry.x, self.bottom);
+            if let Some((rect, page, point)) = entry.link {
+                canvas.link(rect, page, point);
+            }
+        }
+        if let Some((x, label)) = self.folio {
+            label.draw(canvas, x, self.bottom);
+        }
+    }
 }
 
 impl<S: AsRef<str>> Line<S> {
@@ -379,7 +408,7 @@ impl PageStyle {
         }
     }
 
-    // A chapter title can contain a native inline equation. Keep its
+    // A running title can contain a native inline equation. Keep its
     // object id and math advances; U+FFFC is an internal slot, not a
     // printable character in a running head.
     fn running_head(
@@ -389,7 +418,7 @@ impl PageStyle {
         face: Face,
         shapers: &[Shaper<'_, '_>],
         bounds: (f32, f32, f32, bool),
-    ) -> Result<(), Error> {
+    ) -> Result<f32, Error> {
         use super::Content;
         let (left, end, y, even) = bounds;
         let prefix = if p.composition.role == Role::Chapter && !p.composition.number.is_empty() {
@@ -398,67 +427,101 @@ impl PageStyle {
             String::new()
         };
         let mut labels = Vec::new();
-        let mut math = Vec::new();
         let mut from = 0;
-        let first = self.label(&prefix, face, shapers)?;
+        // At \small the CMSS9 quad, not one em, sets the pTeX gap
+        // both at math boundaries and within a mixed-script label.
+        // Keep the jsclasses spacing even when CMSS9 is unavailable.
+        let sans_small = self.custom && self.xe == 0 && face.japanese == 1;
+        let gap = if sans_small {
+            self.latin_size(face.em) * 1.027771 * 0.25
+        } else {
+            face.em * 0.25
+        };
+        // Line::compose discards spaces at the ends of each text run.
+        // At a formula boundary an explicit space is a word space, even
+        // between two formulas. Count a spaces-only run once, on the left.
+        let boundary = |c| match c {
+            Some(' ') => gap * (4. / 3.),
+            Some(ch)
+                if !ch.is_ascii() && ch != '\u{fffc}' && !super::super::spacing::western(ch) =>
+            {
+                gap
+            }
+            _ => 0.,
+        };
+        let label = |text| {
+            if sans_small {
+                let zw = face.em * self.zw / self.em;
+                let f = Face {
+                    em: self.latin_size(face.em),
+                    ..face
+                };
+                Line::compose(text, f, shapers, zw, gap, None)
+            } else {
+                self.label(text, face, shapers)
+            }
+        };
+        let first = label(&prefix)?;
         let mut width = first.width;
-        labels.push((0., first));
+        labels.push((0., first, None));
         for (byte, ch) in p.text.match_indices('\u{fffc}') {
             let text = &p.text[from..byte];
-            let line = self.label(text, face, shapers)?;
-            labels.push((width, line));
-            width += labels.last().unwrap().1.width;
+            let line = label(text)?;
+            let start = width;
+            width += line.width;
             let i = p.runs.partition_point(|r| r.start < byte);
             let Some(run) = p.runs.get(i).filter(|r| r.start == byte) else {
-                return Ok(());
+                return Ok(0.);
             };
             from = byte + ch.len();
-            match run.content {
+            let formula = match run.content {
                 Content::Object(obj) => {
-                    if text.chars().next_back().is_some_and(|c| !c.is_ascii()) {
-                        width += face.em * 0.25;
+                    if !text.trim_ascii().is_empty() {
+                        width += boundary(text.chars().next_back());
                     }
                     if let Ok(at) = p.inline_cuts.binary_search_by_key(&byte, |c| c.byte) {
                         width += p.inline_cuts[at].gap.space() as f32 * face.em / 1000.;
                     }
-                    math.push((width, obj.id));
+                    let offset = width;
                     width += obj.width as f32 * face.em / 1000.;
-                    if p.text[from..]
-                        .chars()
-                        .next()
-                        .is_some_and(|c| !c.is_ascii() && c != '\u{fffc}')
-                    {
-                        width += face.em * 0.25;
-                    }
+                    width += boundary(p.text[from..].chars().next());
+                    Some((offset, obj.id))
                 }
-                Content::Glue(k) => width += p.glues[k].width as f32 * face.em / 1000.,
-                _ => return Ok(()),
-            }
+                Content::Glue(k) => {
+                    width += p.glues[k].width as f32 * face.em / 1000.;
+                    None
+                }
+                _ => return Ok(0.),
+            };
+            labels.push((start, line, formula));
         }
-        let last = self.label(&p.text[from..], face, shapers)?;
-        labels.push((width, last));
-        width += labels.last().unwrap().1.width;
+        let last = label(&p.text[from..])?;
+        let start = width;
+        width += last.width;
+        labels.push((start, last, None));
         if width <= end - left {
             let x = if even { end - width } else { left };
-            for (offset, label) in labels {
+            // Paint in reading order so selection includes each script
+            // between its two neighboring runs of heading text.
+            for (offset, label, formula) in labels {
                 label.draw(canvas, x + offset, y);
-            }
-            for (offset, id) in math {
-                canvas.object(id, x + offset, y, face.em, face.color);
+                if let Some((at, id)) = formula {
+                    canvas.object(id, x + at, y, face.em, face.color);
+                }
             }
         }
-        Ok(())
+        Ok(width)
     }
 
-    pub(in super::super) fn decorate(
-        &self,
+    pub(in super::super) fn decorate<'a>(
+        &'a self,
         canvas: &mut dyn Page,
-        data: PageData<'_, '_, '_>,
+        data: PageData<'a, '_, '_>,
         marks: &Marks,
-    ) -> Result<(), Error> {
+    ) -> Result<Footer<'a>, Error> {
         let PageData {
             book,
-            folios,
+            folio: number,
             rows,
             paragraphs: ps,
             destinations,
@@ -466,7 +529,7 @@ impl PageStyle {
             index,
         } = data;
         let Some(first) = rows.first() else {
-            return Ok(());
+            return Ok(Footer::default());
         };
         let local = rows
             .iter()
@@ -498,6 +561,10 @@ impl PageStyle {
             }
         }
         let bottom = self.top + self.height + self.footskip;
+        let mut footer = Footer {
+            bottom,
+            ..Footer::default()
+        };
         let small = Face {
             em: self.em
                 * if self.xe > 0 {
@@ -538,15 +605,15 @@ impl PageStyle {
         };
         let last_x = origin + self.width;
         let mut room = self.width;
-        if !cover && let Some((label, align)) = folios.folio(index) {
+        if !cover && let Some((label, align)) = number {
             let align = if plain {
                 0.5
             } else if self.custom && !self.left_foot.is_empty() {
                 1.
             } else {
-                align
+                *align
             };
-            let value = self.label(&label, if plain { title } else { folio }, shapers)?;
+            let value = self.label(label, if plain { title } else { folio }, shapers)?;
             if self.book && !plain {
                 let even = self.twoside && index % 2 == 1;
                 let (left, right) = if let Some(width) = self.head_width {
@@ -578,7 +645,7 @@ impl PageStyle {
                         };
                         match head {
                             Title::Heading(i) => {
-                                self.running_head(canvas, &ps[i], title, shapers, bounds)?
+                                self.running_head(canvas, &ps[i], title, shapers, bounds)?;
                             }
                             Title::Literal(i) => {
                                 let names =
@@ -608,14 +675,14 @@ impl PageStyle {
                     )?;
                 }
             } else if value.width <= room && bottom <= book.settings.height {
-                value.draw(canvas, origin + align * (self.width - value.width), bottom);
                 room = align * (self.width - value.width) - self.em;
+                footer.folio = Some((origin + align * (self.width - value.width), value));
             }
         }
         if !cover
             && !plain
-            && (!self.left_head.is_empty()
-                || !self.right_head.is_empty()
+            && (!self.left_head.text.is_empty()
+                || !self.right_head.text.is_empty()
                 || !self.left_foot.is_empty())
         {
             // fancyhdr uses the deepest strut in this row. One side
@@ -655,23 +722,36 @@ impl PageStyle {
                     small
                 }
             };
-            let a = self.label(&self.left_head, head(self.left_normal), shapers)?;
-            let b = self.label(
-                if self.right_head.is_empty() {
-                    &marks.mark
-                } else {
-                    &self.right_head
-                },
-                head(self.right_normal),
-                shapers,
-            )?;
             if y > small.em {
-                if a.width <= self.width {
-                    a.draw(canvas, origin, y);
-                }
-                if b.width + a.width + small.em <= self.width {
-                    b.draw(canvas, last_x - b.width, y);
-                }
+                let mut draw = |title: &super::settings::Head, normal, left, right| {
+                    let face = head(normal);
+                    if let Some(p) = &title.mixed {
+                        return self.running_head(
+                            canvas,
+                            p,
+                            face,
+                            shapers,
+                            (left, last_x, y, right),
+                        );
+                    }
+                    let text = if right && title.text.is_empty() {
+                        &marks.mark
+                    } else {
+                        &title.text
+                    };
+                    let line = self.label(text, face, shapers)?;
+                    if line.width <= last_x - left {
+                        line.draw(canvas, if right { last_x - line.width } else { left }, y);
+                    }
+                    Ok(line.width)
+                };
+                let used = draw(&self.left_head, self.left_normal, origin, false)?;
+                draw(
+                    &self.right_head,
+                    self.right_normal,
+                    origin + used + small.em,
+                    true,
+                )?;
             }
             let mut x = origin;
             let mut link = 0;
@@ -687,18 +767,25 @@ impl PageStyle {
                 if x + text.width > origin + room || bottom > book.settings.height {
                     break;
                 }
+                let advance = text.width + small.em * 1.027771;
                 if !part.is_empty() {
-                    text.draw(canvas, x, bottom);
-                    if let Some(Some(i)) = self.links.get(link)
+                    let target = if let Some(Some(i)) = self.links.get(link)
                         && let Some(Some((page, point))) = destinations.get(*i)
                         && let Some(rect) =
                             Rect::from_xywh(x, bottom - small.em * 0.88, text.width, small.em)
                     {
-                        canvas.link(rect, *page, *point);
-                    }
+                        Some((rect, *page, *point))
+                    } else {
+                        None
+                    };
+                    footer.entries.push(FooterEntry {
+                        x,
+                        label: text,
+                        link: target,
+                    });
                     link += 1;
                 }
-                x += text.width + small.em * 1.027771;
+                x += advance;
             }
         }
         let mut i = 0;
@@ -821,6 +908,6 @@ impl PageStyle {
             }
             i += 1;
         }
-        Ok(())
+        Ok(footer)
     }
 }

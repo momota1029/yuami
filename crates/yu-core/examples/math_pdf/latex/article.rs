@@ -742,7 +742,43 @@ impl ArticlePage {
         const PT: f32 = 72. / 72.27;
         page.map_or((10. * PT, 16. * PT), |p| (p.em, p.leading))
     }
-    pub(super) fn from_span(span: &Span, index: &super::Index) -> Option<Self> {
+    pub(super) fn from_span(
+        span: &Span,
+        index: &super::Index,
+        following: &mut &[Span],
+    ) -> Result<Option<Self>, String> {
+        let mut fields = BTreeMap::new();
+        for part in span.name.split_ascii_whitespace().skip(1) {
+            let Some((name, value)) = part.split_once('=') else {
+                return Ok(None);
+            };
+            if name == "guides" {
+                break;
+            }
+            if fields.insert(name, value).is_some() {
+                return Ok(None);
+            }
+        }
+        let n = following
+            .iter()
+            .take_while(|s| s.kind == "head-math")
+            .count();
+        let (formulas, rest) = following.split_at(n);
+        let math = running::HeadMath::read(&fields, formulas)?;
+        let page = Self::read(span, index, fields, &math);
+        if page.is_none() && n > 0 {
+            return Err("invalid page settings for running head formulas".into());
+        }
+        *following = rest;
+        Ok(page)
+    }
+
+    fn read(
+        span: &Span,
+        index: &super::Index,
+        fields: BTreeMap<&str, &str>,
+        math: &running::HeadMath,
+    ) -> Option<Self> {
         let mut paper = span.text.split_ascii_whitespace();
         let dimension = |raw: &str| {
             raw.parse::<f64>()
@@ -751,16 +787,7 @@ impl ArticlePage {
         };
         let pw = dimension(paper.next()?)?;
         let ph = dimension(paper.next()?)?;
-        let mut fields = BTreeMap::new();
-        for part in span.name.strip_prefix("js-v1 ")?.split_ascii_whitespace() {
-            let (name, value) = part.split_once('=')?;
-            if name == "guides" {
-                break;
-            }
-            if fields.insert(name, value).is_some() {
-                return None;
-            }
-        }
+        let mut fields = fields;
         // A running footer may link to sections in a later chapter.
         let links;
         if let Some(names) = fields.get_mut("links")
@@ -933,8 +960,8 @@ impl ArticlePage {
         if ptex_article {
             options.push_str(",dvipdfmx");
         }
-        running::write(&mut geometry, &fields, leading)?;
-        let native = native::Native::read(&fields, class, pw, ph);
+        running::headers(&mut geometry, &fields, leading, None, math)?;
+        let native = native::Native::read(&fields, class, pw, ph, math);
         let mag = native.as_ref().map_or(1., |js| js.mag);
         Some(Self {
             native,
@@ -1011,6 +1038,55 @@ mod tests {
         "paper 1 layout\njs-v1 class=book unit=10 em=10 zw=9.25 left=54 even=128 top=100 ",
         "width=400 height=620 leading=16 indent=9.25 open=1 cover=true equations=section\n|595 842\n",
     );
+
+    #[test]
+    fn running_head_formulas_are_checked_and_scoped_to_their_side() {
+        let page = BOOK.replace(
+            "open=1",
+            concat!(
+                "open=1 left_head=重み付き\u{fffc}積&右 right_head=\u{fffc}対\u{fffc} ",
+                "left_formulas=1 right_formulas=2 right_normal=true",
+            ),
+        );
+        let left = "head-math 1 layout\nleft\n|<msup><mi>ℓ</mi><mn>1</mn></msup>\n";
+        let right = "head-math 1 layout\nright\n|<mi>x</mi>\n";
+        let formulas = format!("{right}{left}{}", right.replace('x', "y"));
+        let body = "paragraph 1 \n\n|\ntext 1 \n\n|Body\n";
+        for paper in [
+            &page,
+            &page.replace(
+                "zw=9.25",
+                "zw=9.247 cv=16 size=10 engine=js mag=fixed stock=a4 sheetscale=1 parskip=5",
+            ),
+        ] {
+            let tex = export(&format!("{paper}{formulas}{body}")).unwrap();
+            assert!(
+                tex.contains(r"\fancyhead[L]{\small 重み付き$ \ell^{1} $積\&右}"),
+                "{tex}"
+            );
+            assert!(tex.contains(r"\fancyhead[R]{$ x $対$ y $}"), "{tex}");
+            assert!(!tex.contains('\u{fffc}'));
+            assert_eq!(tex.matches(r"\ell").count(), 1);
+        }
+        let literal = page.replace("left_formulas=1 right_formulas=2", "");
+        assert!(
+            export(&format!("{literal}{body}"))
+                .unwrap()
+                .contains('\u{fffc}')
+        );
+        for invalid in [
+            format!("{page}{left}"),
+            format!("{page}{formulas}{left}"),
+            format!("{page}{body}{formulas}"),
+            format!("{literal}{formulas}"),
+            format!("{page}{}", formulas.replace("left", "center")),
+            format!("{page}{}", formulas.replace("<mi>x</mi>", r"\input{x}")),
+            format!("{}{formulas}", page.replace("対", "対\u{fffc}")),
+            format!("{}{formulas}", page.replace("\u{fffc}積", "積")),
+        ] {
+            assert!(export(&format!("{invalid}{body}")).is_err(), "{invalid}");
+        }
+    }
 
     #[test]
     fn standard_article_leaves_caption_names_spacing_and_counters_to_the_class() {

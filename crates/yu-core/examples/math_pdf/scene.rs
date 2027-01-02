@@ -1840,9 +1840,20 @@ impl Scene {
                 p.set_equation_tag(tag.take());
                 paragraphs.push(p);
                 open = false;
-            } else if line.starts_with("inline ") || line.starts_with("display ") {
+            } else if line.starts_with("inline ")
+                || line.starts_with("display ")
+                || line.starts_with("head-math ")
+            {
                 let mut fields = line.split_whitespace();
-                let display = fields.next() == Some("display");
+                let op = fields.next().unwrap();
+                let head = if op == "head-math" {
+                    if !paragraphs.is_empty() {
+                        return Err(fail("head formula outside paper settings"));
+                    }
+                    Some(fields.next().ok_or_else(|| fail("missing header side"))?)
+                } else {
+                    None
+                };
                 let mut number = || {
                     fields
                         .next()
@@ -1859,8 +1870,12 @@ impl Scene {
                     return Err(fail("invalid object dimensions"));
                 }
                 scene.charge(obj.id, limit).map_err(fail)?;
+                if let Some(side) = head {
+                    layout.head_math(side, obj).map_err(fail)?;
+                    continue;
+                }
                 observe(obj);
-                if display {
+                if op == "display" {
                     let mut p = Paragraph::default();
                     p.block = block;
                     if auto {
@@ -2649,6 +2664,40 @@ mod tests {
         ] {
             let bad = format!("{prefix}ams-fields {valid}");
             assert!(Scene::flow(&bad, &[], 1).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn running_head_formulas_use_checked_objects_without_body_paragraphs() {
+        let source = concat!(
+            "paper 612 792 50 60 50 60 17 1 true false right grid 10 840 400 630 false\tnone\tnone\t\t\n",
+            "layout js-v1 class=article em=10.909 zw=10.1 cv=17 leading=17 indent=10 ",
+            "left=50 even=50 top=60 width=400 height=630 top_skip=10 parskip=0 ",
+            "title=16 rule_only=0 rule_before=0 rule_after=0 sub_before=0 sub_after=0 ",
+            "above=11 below=9 above_short=0 below_short=9 headsep=0 footskip=20 ",
+            "cover=false custom=false open=0 left_head=甲\u{fffc}乙 right_head=\u{fffc}\u{fffc}",
+        );
+        let stream = |extra: &str, objects: &str| {
+            format!("{source}{extra}\nstroke 1 0 1\n{objects}paragraph\ntext Body\n")
+        };
+        let counts = " left_formulas=1 right_formulas=2";
+        let left = "head-math left 0 500 800 0\n";
+        let right = "head-math right 0 500 800 0\n";
+        let all = format!("{right}{left}{right}");
+        let (_, body) = Scene::flow(&stream(counts, &all), &[], 3).unwrap();
+        assert_eq!(body.len(), 1);
+        assert_eq!(body[0].plain_text(), "Body");
+        assert!(Scene::flow(&stream(counts, &all), &[], 2).is_err());
+        assert!(Scene::flow(&stream("", ""), &[], 3).is_ok());
+        for invalid in [
+            stream(counts, left),
+            stream(counts, &format!("{all}{left}")),
+            stream(counts, &all.replace("left 0", "left 1")),
+            stream(counts, &all.replace("left", "center")),
+            stream(" left_formulas=2", left),
+            stream("", left),
+        ] {
+            assert!(Scene::flow(&invalid, &[], 4).is_err(), "{invalid}");
         }
     }
 

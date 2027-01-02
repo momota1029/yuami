@@ -179,6 +179,82 @@ def compare(root, tool, em):
     return tex[0][2]
 
 
+def check_running_head_order(root, tool):
+    # Keep the content stream in reading order. Sorting by coordinates
+    # as rows() does would hide a displaced footer or detached formula.
+    yu = "use std::mark::lecture::*\n" + YU.split("jsarticle(")[0] + r"""
+my headline = lecture_title lecture_notes(numbered=true)
+jsarticle(size=11, magnify=false, fixed=true, custom=true, margin=25,
+    text_ink="123451", muted="456279",
+    left_head=running_title('[左$ ell^1 $積と$ x_2 $列]), right_head="右端",
+    left_foot="前  後", foot_links="point-a,point-b", folio="right", manuscript::get())
+...
+
+\thispagestyle("plain")
+
+\center:
+    \headline: 題$ ell^1 $積
+
+    \vspace(2)
+
+    著者
+
+\newpage()
+
+\anchor("a")本文甲
+
+\small[添字$ l_p $末]
+
+\newpage()
+
+\thispagestyle("empty")
+
+本文乙
+
+\newpage()
+
+\anchor("b")本文丙
+"""
+    (root / "article.yu").write_text(yu, encoding="utf8")
+    for output in ("native.pdf", "export.tex"):
+        run(root, tool, "article.yu", "-o", output)
+    exported = (root / "export.tex").read_text(encoding="utf8")
+    for part in (r"\fancyhead[L]{\small \color[HTML]{456279}\sffamily\gtfamily ",
+                 r"\fancyhead[R]{\small \color[HTML]{456279}\gtfamily ",
+                 r"\fancyfoot[R]{\color[HTML]{123451}\sffamily\bfseries\thepage}"):
+        if part not in exported:
+            raise ValueError(("missing running style", part))
+    for _ in range(2):
+        run(root, "uplatex", "-no-shell-escape", "-halt-on-error", "-interaction=batchmode", "export.tex")
+    run(root, "dvipdfmx", "-q", "export.dvi")
+    head = "左l1積とx2列右端"
+    expected = ["題l1積著者1", head + "本文甲添字lp末前後2", "本文乙", head + "本文丙前後4"]
+
+    def extract(pdf):
+        doc = ET.fromstring(run(root, "mutool", "draw", "-q", "-F", "stext", "-o", "-", pdf))
+        pages = [[(unicodedata.normalize("NFKC", ch.get("c")), float(ch.get("x")),
+                   float(ch.get("y")), float(font.get("size")))
+                  for font in page.iter("font") for ch in font.iter("char") if not ch.get("c").isspace()]
+                 for page in doc.iter("page")]
+        order = ["".join(c for c, *_ in line) for line in pages]
+        if order != expected:
+            raise ValueError((pdf, "running head, text, footer and folio", order, expected))
+        for i, count in enumerate((0, 2, 0, 2), 1):
+            links = run(root, "mutool", "show", pdf, f"pages/{i}/Annots/*/Subtype")
+            if links.split().count(b"/Link") != count:
+                raise ValueError((pdf, i, "footer links", links))
+        return pages
+
+    # In nomag* the physical sizes of \LARGE and \small determine
+    # the script ratios. Check the two headings and the small paragraph.
+    for page, (tex, native) in enumerate(zip(extract("export.pdf"), extract("native.pdf")), 1):
+        for a, b in zip(tex, native):
+            c, x, y, size = a
+            if c in "題積列lp" or c in "12" and y < 200:
+                if max(abs(x-b[1]), abs(y-b[2]), abs(size-b[3])) > .08:
+                    raise ValueError((page, "running math", a, b))
+
+
 def check_chapter_pitch(root, tool):
     # The chapter number is \huge. Every line of the title uses \Huge.
     title = "甲" + "山" * 26 + "乙"
@@ -6552,6 +6628,8 @@ def main():
             first.append(compare(Path(folder), str(Path(tool).resolve()), em))
     if not first[0].endswith("homeomorphism") or not first[1].endswith("homeomor-"):
         raise ValueError(f"expected a different break at 2em, saw {first}")
+    with TemporaryDirectory() as folder:
+        check_running_head_order(Path(folder), str(Path(tool).resolve()))
     with TemporaryDirectory() as folder:
         check_chapter_pitch(Path(folder), str(Path(tool).resolve()))
     with TemporaryDirectory() as folder:

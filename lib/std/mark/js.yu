@@ -153,6 +153,27 @@ pub heading level key title =
         [p,..rest] -> rows {items:[structural tag p] + rest,}
         _ -> body
 
+// A string is always literal. Only inline mathematics in a rendered phrase
+// reserves an object in the running head, in document order.
+pub running_title(d: _ -> [typography] phrase) = with_style(fragment d, standard)
+my head_parts value =
+    my p: phrase = with_style((paper {site:"",}).render_inline value, standard)
+    my $label = ""
+    my $maths = []
+    for item in p.items:
+        if item.kind == "text": &label = $label + item.content
+        else if item.kind == "inline":
+            &label = $label + "￼"
+            &maths = $maths + [item.content]
+        else if not (item.kind == "enter" or item.kind == "leave"):
+            builtin::abort "running title needs text or inline math"
+    (($label.split " ").join " ",$maths)
+my default_head left right =
+    my (a,x) = head_parts left
+    my (b,y) = head_parts right
+    if builtin::length x + builtin::length y > 0: ""
+    else if b == "": a else if a == "": "" else: a+"　　　"+b
+
 // A single class supplies defaults for the running heads, text measure,
 // baselines, paragraph indent and math display spacing. Override only the
 // dimensions that differ from the class.
@@ -172,7 +193,7 @@ my japanese family engine {
     captions = "class",
     left_head = "", right_head = "", left_foot = "", foot_links = "", head_rule = 0.0,
     head_size = "small", left_head_size = head_size, right_head_size = head_size,
-    running = if right_head == "": left_head else if left_head == "": "" else: left_head+"　　　"+right_head,
+    running = default_head left_head right_head,
     folio = "center",
     english = engine == "article", cover = not (family == "article"), twoside = family == "book",
     opening = if family == "book": 1 else: 0,
@@ -264,11 +285,17 @@ my japanese family engine {
     else if equations == "chapter" or parent: ""
     else if equations == "section": " equations=section"
     else: builtin::abort "book and report equations must be chapter or section"
-    my header_label side text size =
-        if text == "": ""
-        else: " "+side+"_head="+text+(if size == "normal": " "+side+"_normal=true" else: "")
-    my head_l = header_label("left",left_head,left_head_size)
-    my head_r = header_label("right",right_head,right_head_size)
+    my header_label side value size =
+        my (text,maths) = head_parts value
+        my count = builtin::length maths
+        my slots = if count == 0: "" else: " "+side+"_formulas="+count.show
+        my key = if text == "": ""
+            else: " "+side+"_head="+text+slots+(if size == "normal": " "+side+"_normal=true" else: "")
+        my face = change standard {size:if size == "normal": 10 else: 9,}
+        my parts = maths.map: \m -> span {font:face,kind:"head-math",content:m,target:cite "" side}
+        (key,parts)
+    my (head_l,math_l) = header_label("left",left_head,left_head_size)
+    my (head_r,math_r) = header_label("right",right_head,right_head_size)
     my foot_l = if left_foot == "": "" else: " left_foot="+left_foot
     my links = if foot_links == "": "" else: " links="+foot_links
     my palette key value = if value == "": "" else: " "+key+"="+value
@@ -289,7 +316,7 @@ my japanese family engine {
     my paragraph_space = if engine == "article" and parskip == (-1.0): "" else: " parskip="+(parskip*pt).show
     my area = " left="+inner.show+" even="+even.show+" top="+down.show+" width="+line.show+" height="+block.show+" indent="+indent.show+paragraph_space
     my title_style = " title="+title.show+" rule_before="+(rule_before*pt).show+" rule_only="+(rule_only*pt).show+" rule_after="+(rule_after*pt).show+" sub_before="+(sub_before*pt).show+" sub_after="+(sub_after*pt).show
-    my furniture = if left_head == "" and right_head == "" and left_foot == "":
+    my furniture = if head_l == "" and head_r == "" and left_foot == "":
         if editor_latex and engine == "article" and folio == "none": " folio=none" else: ""
     else: " head_rule="+(head_rule*pt).show+" folio="+folio
     // jsbook fixes its running width before geometry changes the stock
@@ -427,7 +454,7 @@ my japanese family engine {
         my within = if parent:
             [span {font:standard,kind:"statement-end",content:"",target:cite "equation-within" equations}]
         else: []
-        rows {items:start+within+content,}
+        rows {items:start+math_l+math_r+within+content,}
 
 // Standard article.cls shares page dimensions with the XeLaTeX template.
 // Its Latin faces and mathematical extension font use TeX metrics.

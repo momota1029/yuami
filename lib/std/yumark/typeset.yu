@@ -7183,6 +7183,13 @@ my article(english: bool, left: bool, beamer: bool, input_rows: rows, format_blo
             write_outline part document.items $headings gap english leading $tex_metrics
             &after = if ams: 32 else if builtin::length $headings > 0: 0 else: $after
         else if kind == "statement-end": ()
+        else if kind == "head-math":
+            if not web:
+                my (scale,optical,alphabet,stretch) = $tex_metrics
+                my (pt,design,pitch) = formula_geometry part.font.size scale optical alphabet stretch
+                my f = measured_face part.font.formula 1 part.font.fonts.regular pt design (scale > 0) alphabet pitch
+                my (b,_) = request_math f 1 part.content false 0
+                print_job::line: "head-math " + target_name + " " + dimensions b
         else if english and print_article and target_family == "caption-separator":
             print_job::line "article-part caption-stop"
         else if english and print_article and target_family == "heading-option" and target_name == any ["space","stop"]:
@@ -7357,7 +7364,7 @@ my latex_rows(doc: rows, metadata: str, text_size:int, line:float, ams:bool) =
             my text: str = if skip: t.level.show else: (builtin::str_split part.content "\r\n").join "\n"
             // AMS and article.cls use TeX's plain relation, even in a map.
             // Explicit mapping signs already carry their own spacing.
-            my content: str = if $literal_colon and (part.kind == "inline" or part.kind == "display"):
+            my content: str = if $literal_colon and (part.kind == "inline" or part.kind == "display" or part.kind == "head-math"):
                 (text.split "<mo>:</mo>").join "<mo form='infix'>:</mo>"
             else: text
             print_job::line: "|" + (content.split "\n").join "\n|"

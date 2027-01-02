@@ -1953,7 +1953,7 @@ impl Paper {
                 }
                 "statement-end" if part.family == "paragraph-start" => body.push_str("\n\n"),
                 "paper" => {
-                    *page = ArticlePage::from_span(part, index);
+                    *page = ArticlePage::from_span(part, index, &mut spans)?;
                     index.metrics = page.as_ref().map(ArticlePage::font_metrics);
                 }
                 "paragraph" if part.family == "layout" && part.name.starts_with("index-row ") => {
@@ -2974,7 +2974,10 @@ impl Paper {
                     class.preamble(ja, self.page.as_ref(), self.structure.document_equations),
             )
         };
-        let uses = |cmd: &str| document.contains(cmd) || self.front.contains(cmd);
+        // Running heads can be the only users of a math package.
+        let uses = |cmd: &str| {
+            document.contains(cmd) || self.front.contains(cmd) || geometry.contains(cmd)
+        };
         // amssymb loads amsfonts for other glyphs as well. Restore the
         // kernel's two accents without taking those glyphs away.
         if self.structure.cm_accents {
@@ -3153,7 +3156,7 @@ impl Paper {
         }
         self.headings.declare(&mut out);
         self.index_rows.declare(&mut out);
-        if document.contains(r"\inferrule*") {
+        if uses(r"\inferrule*") {
             out.push_str("\\usepackage{mathpartir}\n");
         }
         if document.contains(r"\begin{longtable}") {

@@ -1,5 +1,47 @@
-use super::{Book, Error};
+use super::{Book, Error, Paragraph};
 use std::collections::BTreeMap;
+
+/// Running matter never occupies a body paragraph or advances a counter.
+/// Only an explicit formula count gives object placeholders meaning.
+pub(super) struct Head {
+    pub(super) text: String,
+    pub(super) mixed: Option<Box<Paragraph>>,
+}
+
+impl Head {
+    fn read(text: String, count: Option<&str>) -> Result<Self, &'static str> {
+        let count = count
+            .unwrap_or("0")
+            .parse::<usize>()
+            .map_err(|_| "invalid head formula count")?;
+        if count != 0 && count != text.matches('\u{fffc}').count() {
+            return Err("invalid head formula slots");
+        }
+        Ok(Self {
+            text,
+            mixed: (count > 0).then(Box::default),
+        })
+    }
+
+    pub(super) fn push(&mut self, obj: super::super::Object) -> Result<(), &'static str> {
+        let p = self.mixed.as_mut().ok_or("unexpected head formula")?;
+        let (before, after) = self.text[p.byte_len()..]
+            .split_once('\u{fffc}')
+            .ok_or("too many head formulas")?;
+        p.text(before);
+        p.object(obj);
+        if !after.contains('\u{fffc}') {
+            p.text(after);
+        }
+        Ok(())
+    }
+
+    pub(super) fn complete(&self) -> bool {
+        self.mixed
+            .as_ref()
+            .is_none_or(|p| p.byte_len() == self.text.len())
+    }
+}
 
 pub struct PageStyle {
     pub(in super::super) guides: Option<String>,
@@ -63,8 +105,8 @@ pub struct PageStyle {
     pub(super) links: Vec<Option<usize>>,
     pub(super) roman: bool,
     pub(super) extra: bool,
-    pub(super) left_head: String,
-    pub(super) right_head: String,
+    pub(super) left_head: Head,
+    pub(super) right_head: Head,
     pub(super) left_foot: String,
     pub(super) ink: [u8; 3],
     pub(super) muted: [u8; 3],
@@ -281,8 +323,8 @@ impl PageStyle {
                 0.
             },
             footskip: gap("footskip")?,
-            left_head: label("left_head")?,
-            right_head: label("right_head")?,
+            left_head: Head::read(label("left_head")?, values.get("left_formulas").copied())?,
+            right_head: Head::read(label("right_head")?, values.get("right_formulas").copied())?,
             left_normal: values.get("left_normal") == Some(&"true"),
             right_normal: values.get("right_normal") == Some(&"true"),
             left_foot: label("left_foot")?,

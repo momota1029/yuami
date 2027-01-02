@@ -1966,6 +1966,9 @@ LaTeX ではそれぞれ `flushright`、`flushleft` 環境に戻す。
 `∗`、`†`、`‡`、`§`、`¶`、`‖`、`∗∗`、`††`、`‡‡` を順に使う。
 記号の幅は中央揃えで測る題名や著者名の幅に含めない。
 `left_head` と `right_head` は柱の文面、`head_rule` は柱の下の罫線の太さ（TeX ポイント）を指定する。
+柱には文字列か、本文と行内数式を含む句を渡せる。例えば
+`jsarticle(left_head=running_title('[重み$ ell^1 $積]), right_head="第1部", manuscript::get())`
+とすると、左の柱では上付きの 1 を含む数式を組む。文字列の中の `ℓ¹` はそのまま文字として扱う。
 和文を含む原稿で XeLaTeX を使っても、英語版の要旨や文献の見出しは英語に保つ。
 
 和文の `jsarticle`、`jsbook`、`jsreport` を標準の用紙と文字サイズで使う場合、

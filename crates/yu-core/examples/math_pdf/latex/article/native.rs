@@ -21,6 +21,7 @@ pub(super) struct Native {
 struct Lecture {
     large: bool,
     color: String,
+    head_color: String,
     before: f64,
     after: f64,
     alone: f64,
@@ -54,7 +55,13 @@ pub(in super::super) fn size_command(size: u8) -> Option<&'static str> {
 }
 
 impl Native {
-    pub(super) fn read(f: &BTreeMap<&str, &str>, class: Class, pw: f64, ph: f64) -> Option<Self> {
+    pub(super) fn read(
+        f: &BTreeMap<&str, &str>,
+        class: Class,
+        pw: f64,
+        ph: f64,
+        math: &running::HeadMath,
+    ) -> Option<Self> {
         let value = |key| f.get(key).copied();
         let flag = |key| value(key) == Some("true");
         let length = |key| {
@@ -165,7 +172,7 @@ impl Native {
         let mm = |n: f64| decimal(n / (MM * mag));
         let pt = |n: f64| decimal(n / (PT * mag));
         let mut heads = String::new();
-        running::headers(&mut heads, f, leading, Some(mag))?;
+        running::headers(&mut heads, f, leading, Some(mag), math)?;
         let mut geometry = Vec::new();
         if flag("geometry") {
             if true_paper && (mag - 1.).abs() > 1e-5 {
@@ -281,6 +288,7 @@ impl Native {
             Some(Lecture {
                 large: length("title")? / zw > 1.6,
                 color,
+                head_color: running::color(value("muted")),
                 before: skip("rule_before"),
                 after: skip("rule_after"),
                 alone: skip("rule_only"),
@@ -300,9 +308,7 @@ impl Native {
             preamble.push_str("\\usepackage[haranoaji,noalphabet]{pxchfon}\n");
         }
         if value("tag") == Some("sans") {
-            let ink = value("blueink")
-                .filter(|s| s.len() == 6 && s.bytes().all(|c| c.is_ascii_hexdigit()))
-                .map_or_else(String::new, |rgb| format!(r"\color[HTML]{{{rgb}}}"));
+            let ink = running::color(value("blueink"));
             // Use mathtools' public tag form so that both the counter and
             // references stay live when the author inserts an equation.
             writeln!(
@@ -524,7 +530,12 @@ impl ArticlePage {
                 writeln!(out, r"\newcommand{{\{name}}}{{{rule}}}").unwrap();
             }
             if lecture.has_mark && lecture.running && !out.contains(r"\fancyhead[R]") {
-                out.push_str("\\fancyhead[R]{\\small\\gtfamily\\leftmark}\n");
+                writeln!(
+                    out,
+                    r"\fancyhead[R]{{\small{}\gtfamily\leftmark}}",
+                    lecture.head_color
+                )
+                .unwrap();
             }
         }
         if document.contains(r"\begin{yuClaim}") {

@@ -3135,6 +3135,35 @@ $$ "は"sans(\eqnum("later"))"の条件" $$
 }
 
 #[test]
+fn running_head_phrases_retain_scripts_and_do_not_interpret_literal_strings() {
+    let tex = render_latex(
+        r#"use std::mark::format::*
+use std::mark::typeset::*
+use std::mark::*
+use std::mark::js::*
+use std::mark::print::*
+
+jsarticle(left_head=running_title('[重み$ ell^1 $積と$ x_2 $]), right_head="ℓ¹", manuscript::get())
+...
+
+本文。
+"#,
+    );
+    let left = tex.lines().find(|s| s.contains(r"\fancyhead[L]")).unwrap();
+    let right = tex.lines().find(|s| s.contains(r"\fancyhead[R]")).unwrap();
+    assert_eq!(left.matches('$').count(), 4, "{left}");
+    assert!(
+        left.contains(r"\ell") && left.contains("積と") && left.contains("x_"),
+        "{left}"
+    );
+    assert!(
+        right.contains(r"\ensuremath{\ell}¹") && !right.contains('$'),
+        "{right}"
+    );
+    assert!(!tex.contains('\u{fffc}'));
+}
+
+#[test]
 fn math_notes_keep_each_number_as_a_reference_even_before_its_label() {
     let source = r#"use std::mark::format::*
 use std::mark::typeset::*

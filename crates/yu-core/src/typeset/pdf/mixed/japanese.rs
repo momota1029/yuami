@@ -972,6 +972,15 @@ impl Layout {
             b.term_end = Some((end, if js.xe == 0 { js.zw } else { js.em * 0.5 }));
         }
     }
+    /// Attach premeasured objects to the fixed running matter.
+    pub fn head_math(&mut self, side: &str, obj: super::Object) -> Result<(), &'static str> {
+        let js = self.style.as_mut().ok_or("head formula without a layout")?;
+        match side {
+            "left" => js.left_head.push(obj),
+            "right" => js.right_head.push(obj),
+            _ => Err("invalid header side"),
+        }
+    }
     pub fn record(&mut self, index: usize, data: &str) -> Result<(), &'static str> {
         if let Some(s) = data.strip_prefix("js-v1 ") {
             if index != 0 || self.active() {
@@ -1857,6 +1866,9 @@ impl Layout {
         js.extra = extra;
         js.ipa &= fonts.ipa;
         js.links = js.names.iter().map(|name| lookup(name)).collect();
+        if !js.left_head.complete() || !js.right_head.complete() {
+            return Err("missing head formula".into());
+        }
         let book = book.ok_or("missing paper settings")?;
         let shift_tags = match book.policy().line_settings.display_breaks {
             Some(super::book::BreakAlgorithm::Tex) => true,

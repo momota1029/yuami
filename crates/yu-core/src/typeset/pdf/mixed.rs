@@ -1660,12 +1660,15 @@ pub fn layout_book_deferred<T: BookTarget>(
                     }
                 }
             }
+            let mut footer = None;
+            let folio;
             let running = if let Some(js) = &book.composition {
-                js.decorate(
+                folio = folios.folio(index);
+                footer = Some(js.decorate(
                     canvas,
                     japanese::decoration::PageData {
                         book,
-                        folios: &folios,
+                        folio: folio.as_ref(),
                         rows: lines,
                         paragraphs,
                         destinations: &destinations,
@@ -1673,7 +1676,7 @@ pub fn layout_book_deferred<T: BookTarget>(
                         index,
                     },
                     &marks,
-                )?;
+                )?);
                 true
             } else if lines
                 .iter()
@@ -2200,7 +2203,11 @@ pub fn layout_book_deferred<T: BookTarget>(
                         [0; 3],
                     );
                 }
-                if let Some((label, width)) = &runs.label {
+                // Keep numbered equations in reading order in the content
+                // stream. Tags on either side stay outside the row rotation.
+                if p.left_label
+                    && let Some((label, width)) = &runs.label
+                {
                     label.draw(canvas, tag_left(*width), tag_y);
                 }
                 if let Some((cx, cy, angle)) = turn {
@@ -2553,9 +2560,17 @@ pub fn layout_book_deferred<T: BookTarget>(
                 if turn.is_some() {
                     canvas.rotate_row(Point::from_xy(0., 0.), 0.);
                 }
+                if !p.left_label
+                    && let Some((label, width)) = &runs.label
+                {
+                    label.draw(canvas, tag_left(*width), tag_y);
+                }
             }
             if let Some(flow) = &slides {
                 flow.folio(canvas, &shapers, index, step, s)?;
+            }
+            if let Some(footer) = footer {
+                footer.draw(canvas);
             }
             if !running && let Some((folio, align)) = book.folio(index) {
                 draw::Margin {

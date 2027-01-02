@@ -76,7 +76,7 @@ impl<'a> Folios<'a> {
         }
     }
 
-    pub(super) fn folio(&self, index: usize) -> Option<(String, f32)> {
+    pub(in super::super) fn folio(&self, index: usize) -> Option<(String, f32)> {
         let (text, align) = self.book.folio(index)?;
         if self.starts.is_empty() {
             return Some((text, align));

@@ -1,5 +1,5 @@
 //! Optional running heads from the same js-v1 settings as the PDF writer.
-use super::super::escape;
+use super::super::{Span, escape, math};
 use std::{collections::BTreeMap, fmt::Write};
 
 pub(super) fn label(s: &str) -> Option<String> {
@@ -42,8 +42,65 @@ fn navigation(text: &str, links: &str) -> Option<String> {
     Some(out.replace(r"\quad{}\quad{}", r"\qquad{}"))
 }
 
-pub(super) fn write(out: &mut String, fields: &BTreeMap<&str, &str>, leading: f64) -> Option<()> {
-    headers(out, fields, leading, None)
+// Each side has its own slots. Only the declared slots are special:
+// a literal U+FFFC in an old text-only running head stays literal.
+#[derive(Default)]
+pub(super) struct HeadMath {
+    left: Option<String>,
+    right: Option<String>,
+}
+
+impl HeadMath {
+    pub(super) fn read(fields: &BTreeMap<&str, &str>, spans: &[Span]) -> Result<Self, String> {
+        if spans.iter().any(|s| !matches!(s.name, "left" | "right")) {
+            return Err("invalid header side".into());
+        }
+        let read = |side: &str, key: &str, count: &str| -> Result<Option<String>, String> {
+            let count = fields
+                .get(count)
+                .map_or(Ok(0), |s| s.parse::<usize>())
+                .map_err(|_| "invalid head formula count")?;
+            let formulas = spans.iter().filter(|s| s.name == side);
+            if count != formulas.clone().count() {
+                return Err(format!("wrong number of {side} head formulas"));
+            }
+            if count == 0 {
+                return Ok(None);
+            }
+            let text = fields
+                .get(key)
+                .and_then(|s| label(s))
+                .ok_or("invalid running head")?;
+            let mut rest = text.as_str();
+            let mut out = String::new();
+            for span in formulas {
+                let (before, after) = rest
+                    .split_once('\u{fffc}')
+                    .ok_or("missing head formula slot")?;
+                let formula = math::formula(&span.text)?;
+                if formula.trim().is_empty() {
+                    return Err("empty head formula".into());
+                }
+                write!(out, "{before}$ {formula} $").unwrap();
+                rest = after;
+            }
+            if rest.contains('\u{fffc}') {
+                return Err("extra head formula slot".into());
+            }
+            out.push_str(rest);
+            Ok(Some(out))
+        };
+        Ok(Self {
+            left: read("left", "left_head", "left_formulas")?,
+            right: read("right", "right_head", "right_formulas")?,
+        })
+    }
+}
+
+pub(super) fn color(value: Option<&str>) -> String {
+    value
+        .filter(|s| s.len() == 6 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+        .map_or_else(String::new, |rgb| format!(r"\color[HTML]{{{rgb}}}"))
 }
 
 pub(super) fn headers(
@@ -51,6 +108,7 @@ pub(super) fn headers(
     fields: &BTreeMap<&str, &str>,
     leading: f64,
     native_mag: Option<f64>,
+    math: &HeadMath,
 ) -> Option<()> {
     if !["left_head", "right_head", "left_foot"]
         .iter()
@@ -97,14 +155,20 @@ pub(super) fn headers(
     } else {
         writeln!(out, r"\renewcommand{{\headrulewidth}}{{{rule:.6}bp}}").unwrap();
     }
+    let lecture = native && fields.get("custom") == Some(&"true");
+    let ink = color(fields.get("ink").copied());
+    let muted = color(fields.get("muted").copied());
     for (key, name) in [
         ("left_head", "fancyhead[L]"),
         ("right_head", "fancyhead[R]"),
         ("left_foot", "fancyfoot[L]"),
     ] {
         if let Some(value) = fields.get(key) {
-            let lecture = native && fields.get("custom") == Some(&"true");
-            let item = if let ("left_foot", Some(links)) = (key, fields.get("links")) {
+            let item = if let ("left_head", Some(text)) = (key, &math.left) {
+                text.clone()
+            } else if let ("right_head", Some(text)) = (key, &math.right) {
+                text.clone()
+            } else if let ("left_foot", Some(links)) = (key, fields.get("links")) {
                 navigation(value, links)?
             } else {
                 label(value)?
@@ -124,10 +188,18 @@ pub(super) fn headers(
             } else {
                 r"\small "
             };
-            writeln!(out, r"\{name}{{{size}{style}{item}}}").unwrap();
+            let tint = match (lecture, key, normal) {
+                (false, _, _) | (_, "left_foot", _) => "",
+                (_, _, Some(&"true")) => &ink,
+                _ => &muted,
+            };
+            writeln!(out, r"\{name}{{{size}{tint}{style}{item}}}").unwrap();
         }
     }
     match fields.get("folio").copied() {
+        Some("right") if lecture => {
+            writeln!(out, r"\fancyfoot[R]{{{ink}\sffamily\bfseries\thepage}}").unwrap();
+        }
         Some("right") => out.push_str("\\fancyfoot[R]{\\thepage}\n"),
         Some("none") => (),
         _ => out.push_str("\\fancyfoot[C]{\\thepage}\n"),
@@ -154,18 +226,25 @@ fn linked_footer_escapes_the_text_and_keys() {
 fn class_headers_match_the_magnification_without_loading_geometry() {
     let mut fields = BTreeMap::from([("right_head", "右"), ("head_rule", "0.436363636")]);
     let mut head = String::new();
-    headers(&mut head, &fields, 17.45, Some(1.095)).unwrap();
+    headers(&mut head, &fields, 17.45, Some(1.095), &HeadMath::default()).unwrap();
     assert!(head.contains(r"\fancyhead[R]{\small 右}"));
     fields.insert("right_normal", "true");
     fields.insert("left_head", "左");
     let mut mixed = String::new();
-    headers(&mut mixed, &fields, 17.45, Some(1.095)).unwrap();
+    headers(
+        &mut mixed,
+        &fields,
+        17.45,
+        Some(1.095),
+        &HeadMath::default(),
+    )
+    .unwrap();
     assert!(mixed.contains(r"\fancyhead[R]{右}"));
     assert!(mixed.contains(r"\fancyhead[L]{\small 左}"));
     assert!(!head.contains("geometry") && !head.contains("headrulewidth"));
     fields.insert("head_rule", "0.65454545");
     head.clear();
-    headers(&mut head, &fields, 17.45, Some(1.095)).unwrap();
+    headers(&mut head, &fields, 17.45, Some(1.095), &HeadMath::default()).unwrap();
     assert!(head.contains(r"\renewcommand{\headrulewidth}{0.6pt}"));
 }
 
@@ -179,12 +258,21 @@ fn running_heads_are_text_even_if_the_manuscript_contains_tex() {
         ("folio", "right"),
     ]);
     let mut out = String::new();
-    write(&mut out, &fields, 13.5).unwrap();
+    headers(&mut out, &fields, 13.5, None, &HeadMath::default()).unwrap();
     assert!(out.contains(r"\fancyhead[L]{\small a \& b}"));
     assert!(out.contains(r"\fancyfoot[L]{\small entry\quad{}item}"));
     assert!(out.contains(r"\renewcommand{\headrulewidth}{0.398500bp}"));
     assert!(out.contains(r"\fancyfoot[R]{\thepage}"));
     assert!(!out.contains(r"\input{"));
     fields.insert("head_rule", "NaN");
-    assert!(write(&mut String::new(), &fields, 13.5).is_none());
+    assert!(
+        headers(
+            &mut String::new(),
+            &fields,
+            13.5,
+            None,
+            &HeadMath::default()
+        )
+        .is_none()
+    );
 }
