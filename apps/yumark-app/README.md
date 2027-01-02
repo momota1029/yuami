@@ -48,6 +48,41 @@ cargo run --locked -p yumark-app -- serve "$book"
 [標準入出力](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)、
 [ツール](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)と ping である。
 
+## ボタンを押したときだけ効果を起こす
+
+[二つのカウンター](examples/counters.yu)は、同じ型の値を A と B に一つずつ置く。
+A を 2 回増やして B を 1 回減らすと、A は 2、B は −1 になる。
+
+```sh
+cargo run --locked -p yumark-app -- click apps/yumark-app/examples/counters.yu a_add a_add b_sub
+```
+
+描画とボタンの操作をまとめて `RenderBlock` に書く。
+`\trigger` の引数は順に、画面内で一意の ID、押したときの計算、ボタンの見出しである。
+
+```yu
+impl RenderBlock screen counter:
+    type effects = [press, change]
+    our f.render_block x = row x.key: '{
+        \editor(x.key + "_value", x.value.show)
+
+        \trigger(x.key + "_sub", change::add (x.key, (-1)))[−1]
+
+        \trigger(x.key + "_add", change::add (x.key, 1))[＋1]
+    }
+```
+
+`render_app manuscript::get()` が押下を受け取る。たとえば `a_add` を押した回に限り、
+A の `＋1` の位置で `change::add ("a", 1)` が実行される。親の `update` がその要求を処理し、
+新しい状態と描画結果を返す。`show_app` に渡した状態が変わると、ホストが押下なしでもう一度描く。
+ボタンより前に書いた値も更新され、画面の版は一つだけ進む。
+
+`\trigger` がある画面では、MCP からも `press` を呼べる。たとえば A を 1 回増やす引数は
+`{"key":"a_add"}` である。`tools/list` の `key` の `enum` に今の画面で押せる ID が並ぶ。
+候補が変わると `notifications/tools/list_changed` が届く。画面から消えた ID や
+通常の `\button` の ID は受け付けない。`\button` は従来どおり登録名と入力を使って呼び出せる。
+同じ画面に両方を置けるが、`\trigger` を使う場合は `press` という名前を別途登録できない。
+
 ## 中央の作業領域と右側のタブを定義する
 
 [見本の末尾原稿](examples/book.yu)では、原稿と目次に別々の編集操作を割り当てる。
@@ -201,7 +236,8 @@ my tools() = mcp::tool "add_chapter" add_chapter
   各フィールドの doc は JSON Schema の項目説明になる。入力は同一ファイル直下の
   型引数のない構造体で、全項目が必須。型は `str`、`int`（転送時は符号付き 64 ビット整数）、
   `bool` に限る。余分な項目と型違いは拒否する。
-- 公開対象は同一ファイル直下の `my tools() =` に直接列挙した関数だけ。
+- 画面の押下を扱う `press` のほかに公開できるのは、同一ファイル直下の
+  `my tools() =` に直接列挙した関数だけ。
   関数は型を明記した引数を一つ取る。ツール名と宣言から取り出す名前には ASCII 英数字と
   アンダースコアを使う。公開名は関数名と分けられる。
 - [宣言の読み取り](src/declaration.rs)には既存の構文木を使う。
@@ -224,7 +260,7 @@ my tools() = mcp::tool "add_chapter" add_chapter
 | --- | --- |
 | `App::new(source)` | 原稿を検査し、初期画面と公開操作を用意する |
 | `screen()`、`revision()`、`tools()` | 現在の木、画面の版、ツール一覧を読む |
-| `click(revision, id)` | 表示時の版を照合し、ボタンの操作名と型付き引数を使う |
+| `click(revision, id)` | 表示時の版を照合し、押下を届けるか、登録した操作を実行する |
 | `edit(revision, id, value)` | 表示時の版と編集操作を照合し、エディタの全文を渡す |
 | `call(name, arguments)` | 名前付きの JSON 入力を検査し、ボタンと共通の経路で実行する |
 | `reload(source)` | 差分コンパイラで候補を検査し、同じ状態から画面を作り直す |

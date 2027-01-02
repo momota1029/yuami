@@ -1,0 +1,38 @@
+// 同じ部品を二つ置き、押された方の値だけを更新する。
+act change:
+    our add: (str, int) -> ()
+
+struct counter {key:str, value:int}
+
+impl RenderBlock screen counter:
+    type effects = [press, change]
+    our f.render_block x = row x.key: '{
+        \editor(x.key + "_value", x.value.show)
+
+        \trigger(x.key + "_sub", change::add (x.key, (-1)))[−1]
+
+        \trigger(x.key + "_add", change::add (x.key, 1))[＋1]
+    }
+
+my update(view: [_] _, a: int, b: int) = catch view:
+    change::add (key, delta), k ->
+        if key == "a": update k() (a + delta) b
+        else: update k() a (b + delta)
+    rendered -> (a, b, rendered)
+
+my (first, second) = case mcp::state():
+    [a, b] -> (mcp::integer a, mcp::integer b)
+    _ -> (0, 0)
+my tally key n = counter {key:key, value:n,}
+my (a, b, page) = update(render_app manuscript::get(), first, second)
+show_app [a.show, b.show]: \f -> page
+
+...
+
+\workspace{
+# カウンター A
+\tally("a", first)
+
+# カウンター B
+\tally("b", second)
+}

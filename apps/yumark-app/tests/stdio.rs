@@ -10,17 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 fn serving_keeps_the_outline_across_a_failed_and_a_successful_reload() {
     let source = include_str!("../examples/book.yu");
     let mut server = Book::start(source);
-    server.send(json!({
-        "jsonrpc": "2.0", "id": 1, "method": "initialize",
-        "params": {
-            "protocolVersion": "2025-11-25", "capabilities": {},
-            "clientInfo": {"name": "book-test", "version": "1"}
-        }
-    }));
-    let init = server.result(1);
-    assert_eq!(init["protocolVersion"], "2025-11-25");
-    assert_eq!(init["capabilities"]["tools"]["listChanged"], true);
-    server.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+    server.initialize();
 
     let description = "目次に章を追加する。";
     server.check_tool(2, description, false);
@@ -44,6 +34,34 @@ fn serving_keeps_the_outline_across_a_failed_and_a_successful_reload() {
         Err(RecvTimeoutError::Disconnected)
     );
     assert!(server.child.wait().unwrap().success());
+}
+
+#[test]
+fn press_publishes_the_new_choices_before_replying() {
+    let mut server = Book::start(include_str!("fixtures/switch.yu"));
+    server.initialize();
+    let press = |id| {
+        json!({
+            "jsonrpc":"2.0", "id":id, "method":"tools/call",
+            "params":{"name":"press","arguments":{"key":"on"}}
+        })
+    };
+    server.send(press(2));
+    assert_eq!(
+        server.receive()["method"],
+        "notifications/tools/list_changed"
+    );
+    assert_eq!(server.result(2)["isError"], false);
+    server.send(json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}));
+    let tools = server.result(3);
+    let tool = &tools["tools"][1];
+    assert_eq!(tool["name"], "press");
+    assert_eq!(
+        tool["inputSchema"]["properties"]["key"]["enum"],
+        json!(["off"])
+    );
+    server.send(press(4));
+    assert_eq!(server.result(4)["isError"], true);
 }
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -83,6 +101,20 @@ impl Book {
             }
         });
         Self { path, child, lines }
+    }
+
+    fn initialize(&mut self) {
+        self.send(json!({
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-11-25", "capabilities": {},
+                "clientInfo": {"name": "book-test", "version": "1"}
+            }
+        }));
+        let init = self.result(1);
+        assert_eq!(init["protocolVersion"], "2025-11-25");
+        assert_eq!(init["capabilities"]["tools"]["listChanged"], true);
+        self.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
     }
 
     fn send(&mut self, message: Value) {

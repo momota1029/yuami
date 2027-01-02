@@ -73,3 +73,15 @@ fn no_partial_output_for_free_input_unbounded_state_or_a_rejected_button() {
         );
     });
 }
+
+#[test]
+fn precompute_follows_the_redrawn_trigger_and_the_registered_reset() {
+    session(|| {
+        let app = App::new(include_str!("fixtures/switch.yu")).unwrap();
+        let pages = app.precompute().unwrap();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[0].next["on"], 1);
+        assert_eq!(pages[1].next["off"], 0);
+        assert_eq!(pages[1].next["reset"], 0);
+    });
+}

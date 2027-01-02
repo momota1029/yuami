@@ -34,3 +34,13 @@ mod mcp:
         if event.action == "": print: name + "\n"
         else if event.action == name: run event.input
         else: ()
+
+    // @press cannot be a registered tool name. Consume the ID before
+    // resuming the view, even if it renders the same component again.
+    my $pending = if event.action == "@press": event.input[0] else: ""
+    pub take_press id =
+        if not ($pending == "") and $pending == id:
+            &pending = ""
+            print "@press\n"
+            true
+        else: false

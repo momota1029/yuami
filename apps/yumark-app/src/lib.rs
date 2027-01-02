@@ -6,6 +6,7 @@ pub mod desk;
 mod input;
 pub mod mcp;
 mod precompute;
+mod press;
 pub mod screen;
 mod service;
 pub use precompute::Page;
@@ -97,7 +98,7 @@ impl App {
     }
 
     pub fn tools(&self) -> Vec<Value> {
-        self.program.schemas().collect()
+        self.program.schemas(&self.frame).collect()
     }
 
     /// A stale UI event must never activate a new control with the same ID.
@@ -131,9 +132,12 @@ impl App {
     }
 
     fn prepare_click(&self, revision: u64, id: &str) -> Result<Pending, String> {
-        let Some(Node::Button { action, args, .. }) = self.control(revision, id)? else {
+        let Some(button @ Node::Button { action, args, .. }) = self.control(revision, id)? else {
             return Err(format!("no button {id:?} on this screen"));
         };
+        if let Some(key) = button.trigger_id() {
+            return self.prepare_press(key);
+        }
         let payload = self.program.tool(action)?.button(args)?;
         self.prepare_call(action, &payload)
     }
@@ -144,6 +148,9 @@ impl App {
     }
 
     fn prepare_call(&self, name: &str, values: &Map<String, Value>) -> Result<Pending, String> {
+        if name == "press" && self.frame.press_keys().next().is_some() {
+            return self.prepare_press_call(values);
+        }
         let args = self.program.tool(name)?.arguments(values)?;
         let next = self.program.run(name, args, &self.frame.state)?;
         self.pending(next, None)
@@ -189,10 +196,10 @@ impl App {
         let change = Change {
             revision: next.revision,
             patches: screen::diff(&self.frame.screen, &next.frame.screen),
-            tools_changed: next
-                .program
-                .as_ref()
-                .is_some_and(|p| self.program.schemas().ne(p.schemas())),
+            tools_changed: match &next.program {
+                Some(p) => self.program.schemas(&self.frame).ne(p.schemas(&next.frame)),
+                None => self.frame.press_keys().ne(next.frame.press_keys()),
+            },
         };
         self.commit(next);
         change
@@ -230,8 +237,11 @@ impl Program {
         Ok(frame)
     }
 
-    fn schemas(&self) -> impl ExactSizeIterator<Item = Value> {
-        self.tools.iter().map(Declaration::schema)
+    fn schemas(&self, frame: &Frame) -> impl Iterator<Item = Value> {
+        self.tools
+            .iter()
+            .map(Declaration::schema)
+            .chain(frame.press_schema())
     }
 
     fn tool(&self, name: &str) -> Result<&Declaration, String> {
@@ -269,8 +279,14 @@ impl Program {
                 .ok_or("operation did not run")?;
         }
         let (state, screen) = screen::decode(bytes)?;
+        let registered_press = self.tools.iter().any(|tool| tool.name == "press");
         for node in screen::walk(&screen) {
             match node {
+                Node::Button { .. } if node.trigger_id().is_some() => {
+                    if registered_press {
+                        return Err("trigger conflicts with registered tool 'press'".into());
+                    }
+                }
                 Node::Button { action, args, .. } => {
                     self.tool(action)?.button(args)?;
                 }

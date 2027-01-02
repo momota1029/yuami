@@ -38,9 +38,24 @@ pub heading(level: int, id: str, title: str) = screen_target.render_block title
 pub editor id value = screen_fragment {packet:"E" + screen_field id + screen_field value,}
 my editor_with_action id value action =
     screen_fragment {packet:"I" + screen_field id + screen_field value + screen_field action,}
-pub button id action args title =
-    my event = screen_field id + screen_field action + args.mcp_values()
+my screen_button id action payload title =
+    my event = screen_field id + screen_field action + payload
     screen_fragment {packet:"B" + event + screen_field(title screen_target),}
+pub button id action args title = screen_button id action args.mcp_values() title
+
+// The host keeps the ID. The delayed computation stays in this render.
+act press:
+    our take: str -> bool
+
+pub trigger id (action: [_] ()) title =
+    if press::take id: action
+    screen_button id "press" "0:" title
+
+my deliver_press(view: [_] _) = catch view:
+    press::take id, k -> deliver_press k(mcp::take_press id)
+    page -> page
+
+pub render_app doc = deliver_press: screen_target.render doc
 
 my screen_container(tag, id, children: screen_fragment) =
     screen_fragment {packet:tag + screen_field id + children.packet + ";",}

@@ -35,11 +35,11 @@ enum Request {
 
 // Serialize schemas one at a time. Reusing a documented input for many
 // tools can make the exported list much larger than its source.
-struct Tools<'a>(&'a Program);
+struct Tools<'a>(&'a Program, &'a Frame);
 
 impl Serialize for Tools<'_> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_seq(self.0.schemas())
+        serializer.collect_seq(self.0.schemas(self.1))
     }
 }
 
@@ -83,7 +83,7 @@ fn encode(revision: u64, frame: &Frame, program: &Program, v3: bool) -> Result<V
     json_line(&Snapshot {
         revision,
         screen: &frame.screen,
-        tools: Tools(program),
+        tools: Tools(program, frame),
         state: v3.then_some(&frame.state),
     })
 }

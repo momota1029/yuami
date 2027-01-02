@@ -1,0 +1,26 @@
+struct setting derives mcp::Input:
+    enabled: bool
+
+act power:
+    our set: bool -> ()
+
+my set(x: setting) = power::set x.enabled
+my tools() = mcp::tool "set" set
+
+my update(view: [_] _, on: bool) = catch view:
+    power::set value, k -> update k() value
+    rendered -> (on, rendered)
+
+my before = case mcp::state():
+    [x] -> mcp::boolean x
+    _ -> false
+my (current, _) = update(tools(), before)
+my key = if current: "off" else: "on"
+my (after, page) = update(render_app manuscript::get(), current)
+show_app [after.show]: \f -> page
+
+...
+
+\trigger(key, power::set (not current))[Toggle]
+
+\button("reset", "set", setting {enabled:false,})[Reset]

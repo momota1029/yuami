@@ -7,9 +7,13 @@ use yumark_app::{
 const BOOK: &str = include_str!("../examples/book.yu");
 
 fn session(test: impl FnOnce(&mut App) + Send + 'static) {
+    with_source(BOOK, test)
+}
+
+fn with_source(source: &'static str, test: impl FnOnce(&mut App) + Send + 'static) {
     std::thread::Builder::new()
         .stack_size(32 << 20)
-        .spawn(move || test(&mut App::new(BOOK).unwrap()))
+        .spawn(move || test(&mut App::new(source).unwrap()))
         .unwrap()
         .join()
         .unwrap();
@@ -363,5 +367,110 @@ fn explicit_layouts_use_one_workspace_and_distinct_top_level_tabs() {
         app.reload(&tab).unwrap();
         app.click(app.revision(), "append").unwrap();
         assert_eq!(text(app, "w"), "第1章");
+    });
+}
+
+const COUNTERS: &str = include_str!("../examples/counters.yu");
+const SWITCH: &str = include_str!("fixtures/switch.yu");
+
+#[test]
+fn trigger_only_runs_the_pressed_component_and_redraws_earlier_values_once() {
+    with_source(COUNTERS, |app| {
+        let mut client = App::new(COUNTERS).unwrap();
+        assert_eq!(text(app, "a_value"), "0");
+        assert_eq!(text(app, "b_value"), "0");
+        let rev = app.revision();
+        let change = app.click(rev, "b_add").unwrap();
+        let remote = call(&mut client, "press", json!({"key":"b_add"})).unwrap();
+        assert_eq!(change.revision, rev + 1);
+        assert!(!change.tools_changed);
+        assert_eq!(change.patches, remote.patches);
+        assert_eq!(app.screen(), client.screen());
+        assert_eq!(text(app, "a_value"), "0");
+        assert_eq!(text(app, "b_value"), "1");
+        assert!(app.click(rev, "b_add").is_err());
+        app.reload(COUNTERS).unwrap();
+        assert_eq!(app.screen(), client.screen());
+
+        // Two renders in one invocation still consume just one press.
+        let twice = COUNTERS.replace(
+            "my (a, b, page) = update(render_app manuscript::get(), first, second)",
+            "my (x, y, _) = update(render_app manuscript::get(), first, second)\n\
+             my (a, b, page) = update(render_app manuscript::get(), x, y)",
+        );
+        app.reload(&twice).unwrap();
+        app.click(app.revision(), "a_sub").unwrap();
+        assert_eq!(text(app, "a_value"), "-1");
+        assert_eq!(text(app, "b_value"), "1");
+    });
+}
+
+#[test]
+fn press_validates_current_triggers_and_preserves_registered_buttons() {
+    with_source(SWITCH, |app| {
+        let rev = app.revision();
+        let keys = |app: &App| app.tools()[1]["inputSchema"]["properties"]["key"]["enum"].clone();
+        assert_eq!(keys(app), json!(["on"]));
+        for args in [
+            json!({}),
+            json!({"key":0}),
+            json!({"key":"off"}),
+            json!({"key":"reset"}),
+            json!({"key":"on","extra":true}),
+        ] {
+            assert!(call(app, "press", args).is_err());
+            assert_eq!(app.revision(), rev);
+        }
+        assert!(call(app, "@press", json!({"key":"on"})).is_err());
+        assert!(
+            call(app, "press", json!({"key":"on"}))
+                .unwrap()
+                .tools_changed
+        );
+        assert_eq!(keys(app), json!(["off"]));
+        assert!(call(app, "press", json!({"key":"on"})).is_err());
+        assert!(app.click(app.revision(), "reset").unwrap().tools_changed);
+        assert_eq!(keys(app), json!(["on"]));
+
+        let conflict = SWITCH.replace("\"set\"", "\"press\"");
+        assert!(app.reload(&conflict).unwrap_err().contains("conflicts"));
+        let registered = conflict
+            .lines()
+            .filter(|line| !line.starts_with(r"\trigger"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        app.reload(&registered).unwrap();
+        assert_eq!(app.tools().len(), 1);
+        call(app, "press", json!({"enabled":true})).unwrap();
+        app.click(app.revision(), "reset").unwrap();
+    });
+}
+
+#[test]
+fn failed_action_or_redraw_does_not_publish_partial_state() {
+    with_source(COUNTERS, |app| {
+        for (source, reason) in [
+            (
+                COUNTERS.replace("change::add (x.key, 1)", r#"builtin::abort "stopped""#),
+                "stopped",
+            ),
+            (
+                COUNTERS.replace(
+                    "show_app [a.show,",
+                    r#"show_app [(if first == 1: "2" else: a.show),"#,
+                ),
+                "redraw",
+            ),
+        ] {
+            app.reload(&source).unwrap();
+            let rev = app.revision();
+            let screen = app.screen().to_vec();
+            let error = app.click(rev, "a_add").unwrap_err();
+            assert!(error.contains(reason), "{error}");
+            assert_eq!(app.revision(), rev);
+            assert_eq!(app.screen(), screen);
+            app.reload(COUNTERS).unwrap();
+            assert_eq!(text(app, "a_value"), "0");
+        }
     });
 }

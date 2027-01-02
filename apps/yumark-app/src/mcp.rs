@@ -136,17 +136,19 @@ fn dispatch(
                 return send(out, error(id, -32002, "Server not initialized"));
             }
             match host.refresh() {
-                Ok(true) => send(
-                    out,
-                    json!({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}),
-                )?,
+                Ok(true) => list_changed(out)?,
                 Ok(false) => {}
                 Err(reason) => {
                     eprintln!("yumark-app kept the previous version: {reason}")
                 }
             }
             match tool_request(host, method, params) {
-                Ok(result) => result,
+                Ok((result, changed)) => {
+                    if changed {
+                        list_changed(out)?;
+                    }
+                    result
+                }
                 Err(reason) => return send(out, error(id, -32602, reason)),
             }
         }
@@ -155,18 +157,25 @@ fn dispatch(
     send(out, json!({"jsonrpc": "2.0", "id": id, "result": result}))
 }
 
+fn list_changed(out: &mut impl Write) -> io::Result<()> {
+    send(
+        out,
+        json!({"jsonrpc":"2.0", "method":"notifications/tools/list_changed"}),
+    )
+}
+
 fn tool_request(
     host: &mut impl Host,
     method: &str,
     params: &Map<String, Value>,
-) -> Result<Value, &'static str> {
+) -> Result<(Value, bool), &'static str> {
     let tools = host.tools();
     if method == "tools/list" {
         // This server always returns the whole list, so no cursor is valid.
         if params.contains_key("cursor") {
             return Err("Invalid cursor");
         }
-        return Ok(json!({"tools": tools}));
+        return Ok((json!({"tools": tools}), false));
     }
 
     let name = params
@@ -183,7 +192,12 @@ fn tool_request(
     };
     let is_error = result.is_err();
     let text = result.unwrap_or_else(|message| message);
-    Ok(json!({"content": [{"type": "text", "text": text}], "isError": is_error}))
+    // A successful call can change which triggers are available.
+    let changed = !is_error && tools != host.tools();
+    Ok((
+        json!({"content": [{"type": "text", "text": text}], "isError": is_error}),
+        changed,
+    ))
 }
 
 fn error(id: &Value, code: i32, message: &str) -> Value {

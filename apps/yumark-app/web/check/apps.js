@@ -32,6 +32,16 @@ async test => {
     const result = "3 件中 2 件\n合計 113 ms";
     const flight = () => performance.getEntriesByType("resource").filter(item => item.name.startsWith("file:")).length;
     switch (test) {
+    case "counters":
+        text("a_value", "0");
+        text("b_value", "0");
+        await click("a_add");
+        await click("a_add");
+        await click("b_sub");
+        text("a_value", "2");
+        text("b_value", "-1");
+        equal(alert(), "");
+        break;
     case "book":
         equal(alert(), "");
         select("章一覧");
