@@ -178,7 +178,8 @@ fn validate(n: Element<'_>) -> Result<(), String> {
             | (
                 "mtext",
                 "data-ref",
-                "ref" | "ref*" | "eqref" | "text-ref" | "text-ref*" | "link" | "link-page",
+                "ref" | "ref*" | "eqref" | "autoref" | "text-ref" | "text-ref*" | "link"
+                | "link-page",
             )
             | ("mo", "movablelimits" | "stretchy", "true" | "false")
             | ("mo", "class", "brace" | "wide" | "varnothing" | "dots")
@@ -377,7 +378,9 @@ fn render(n: Element<'_>) -> Tex {
             }
             // The index knows the original TeX key only after scanning the
             // entire document. NUL is not legal inside XML character data.
-            if let Some(cmd) = command.strip_prefix("text-") {
+            if command == "autoref" {
+                Ok(format!("\\text{{\0math:autoref:{text}\0}}"))
+            } else if let Some(cmd) = command.strip_prefix("text-") {
                 Ok(format!("\\text{{\0math:{cmd}:{text}\0}}"))
             } else {
                 Ok(format!("\0math:{command}:{text}\0"))
@@ -393,6 +396,18 @@ fn render(n: Element<'_>) -> Tex {
         "mtable" if n.attribute("class") == Some("premises") => premise_list(n, r" \qquad "),
         "mrow" if n.attribute("class") == Some("sans") => {
             let body = row::typeset(n, &children(n))?;
+            // An equation tag includes its parentheses. \mathsf{\eqref}
+            // would let the nested text box switch back to roman.
+            if let Some(key) = body
+                .strip_prefix("\0math:eqref:")
+                .and_then(|s| s.strip_suffix('\0'))
+                .filter(|s| !s.contains('\0'))
+            {
+                let label = format!("\0math:label:{key}\0");
+                return Ok(format!(
+                    r"\text{{\hyperref[{label}]{{\textsf{{(\ref*{{{label}}})}}}}}}"
+                ));
+            }
             Ok(format!(r"\mathsf{{{body}}}"))
         }
         "formula" | "mrow" => row::typeset(n, &children(n)),

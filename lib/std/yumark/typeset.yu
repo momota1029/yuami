@@ -3054,7 +3054,14 @@ my reference_box(f: metrics, level, shown: str, upright, sans) =
         my sign = c == "*" or c == "-"
         my text = if sign: locate_text ("0:" + c) 0: builtin::length text_pool
             else: ""
-        my part = if upright and not (text == ""):
+        // A parenthesized sans tag uses the optical text face, including
+        // the two parentheses. CMSS8 is the smallest available design.
+        my face = if upright and sans and latin and f.tex:
+            my design = stock_design: level_points f: maximum 0 (level-1)
+            locate_text ("bss"+design+":"+c) 0: builtin::length text_pool
+        else: ""
+        my part = if not (face == ""): variable_box size face false
+            else if upright and not (text == ""):
                 if f.tex and f.body == 0: literal_box f level c else: measured_text size text
             else if latin:
                 my tag = if sign or c == "∗": "mo" else if upright: "mn" else: "mi"
@@ -3075,6 +3082,31 @@ my reference_box(f: metrics, level, shown: str, upright, sans) =
         &east = not latin
         &previous = atom
     if $whole: text_box f 0 size shown else: $out
+// The name and the counter of \autoref form one link. The tie uses
+// fontdimen 2 of the *current text style*, including inside \xrightarrow.
+// In particular the CM Roman 7pt space is wider than one third of an em.
+my auto_reference_box(f: metrics, level, shown: str) =
+    my (head,title,tail) = builtin::str_partition shown "\t"
+    my (has_suffix,suffix,n) = builtin::str_partition tail "\t"
+    if not (head and has_suffix) or n == "": builtin::abort "invalid automatic reference"
+    my equation = suffix == ")"
+    my value = if equation: "(" + n + ")" else: n
+    my serial = reference_box f level value true false
+    my name = if title == "" or locate_text ("0:"+title) 0 (builtin::length text_pool) == "": ""
+        else: title
+    if name == "": serial
+    else:
+        my label = literal_box f level name
+        my size = em_at f level
+        if equation: beside label (kanji_gap f 1000) serial
+        else if suffix == "":
+            my design = level_index f (maximum 0 (level-1))
+            my space = if not f.tex: 333 else: [472,417,385,354,343,333,326][design]
+            beside label (scaled size space) serial
+        else:
+            my unit = literal_box f level suffix
+            my gap = kanji_gap f 1000
+            beside (beside label gap serial) gap unit
 // Keep an entire number in one ordinary atom. The label still belongs
 // to the article, including when this drawing is replayed from the cache.
 // A reference can be a literal AMS tag. It is plain text, even when it
@@ -3084,11 +3116,15 @@ my numeric_reference(f: metrics, level, raw: str, kind: str, sans) =
     if not ok or name == "" or shown == "": builtin::abort "invalid math reference"
     my parens = kind == "eqref"
     my link = not (kind == "ref*" or kind == "text-ref*")
-    my b = reference_box f level shown (parens or kind == "text-ref" or kind == "text-ref*") sans
+    my b = if kind == "autoref": auto_reference_box f level shown
+        else if parens and sans: reference_box f level ("("+shown+")") true true
+        else:
+            my upright = parens or kind == "text-ref" or kind == "text-ref*"
+            reference_box f level shown upright (sans and not upright)
     my id = if link: drawing::store: "mlink " + at b.id b.width b.up + " " + b.down.show + " " + name
         else: b.id
     my number = with_edges(id, b.width, b, (-1))
-    if parens:
+    if parens and not sans:
         my left = symbol_piece f level "("
         my right = symbol_piece f level ")"
         beside (beside left 0 number) 0 right
@@ -3137,6 +3173,7 @@ my attributed_tag(raw: str) = case raw:
     "mi class='normal'" -> "mi"
     "mi mathvariant='script'" -> "mi"
     "mi mathvariant='normal'" -> "mi"
+    "mtext data-number='autoref'" -> "autoref"
     "mtext data-number='ref'" -> "ref"
     "mtext data-number='ref*'" -> "ref*"
     "mtext data-number='eqref'" -> "eqref"
@@ -3217,7 +3254,7 @@ my open_element(f: metrics, p: frame, word: str, heavy, sans) = case word.split 
         my modulus = raw == "mo lspace='0.277778em' rspace='0.277778em'"
         // Choose the layout before constructing a frame. The usual tag
         // can then return without passing 22 fields through every join.
-        my layout = if tag == "ref" or tag == "ref*" or tag == "eqref" or tag == "text-ref" or tag == "text-ref*": "number"
+        my layout = if tag == "autoref" or tag == "ref" or tag == "ref*" or tag == "eqref" or tag == "text-ref" or tag == "text-ref*": "number"
             else if tag == "link" or tag == "link-page": "link"
             else if raw == "mo stretchy='false'": "plain"
             else if raw == "mo class='varnothing'": "varnothing"
@@ -3235,7 +3272,14 @@ my open_element(f: metrics, p: frame, word: str, heavy, sans) = case word.split 
         my q = if layout == "": open_tag f level cramped(p) tag value heavy
         else if layout == "number":
             my b = numeric_reference f level text tag sans
-            frame {tag:"mtext",level:level,tight:cramped p,a:b,b:empty,c:empty,atom:"ord",mark:"",cols:0,rows:0}
+            // Hyperref terminates the number with \null. Keep the leading
+            // Japanese edge, but do not add xkanjiskip before a following と.
+            my atom = if tag == "autoref" and japanese_math f:
+                my (_,_,label) = builtin::str_partition text "\t"
+                my (_,title,_) = builtin::str_partition label "\t"
+                if locate_text ("js:"+title) 0 (builtin::length text_pool) == "kanji": "kanji-start" else: "spaced"
+            else: "ord"
+            frame {tag:"mtext",level:level,tight:cramped p,a:b,b:empty,c:empty,atom:atom,mark:"",cols:0,rows:0}
         else if layout == "link":
             my b = caption_reference f level text (tag == "link-page")
             frame {tag:"mtext",level:level,tight:cramped p,a:b,b:empty,c:empty,atom:"ord",mark:"",cols:0,rows:0}
@@ -4451,11 +4495,14 @@ my bind_references(source: str, refs: list str) =
                     &out = $out + math_reference_token + part
                     next
                 my (closed,name,after) = builtin::str_partition tail "</mtext>"
-                if not (ok and closed and (kind == "ref" or kind == "eqref" or kind == "ref*" or kind == "text-ref" or kind == "text-ref*")): builtin::abort "invalid math reference"
+                if not (ok and closed and (kind == "autoref" or kind == "ref" or kind == "eqref" or kind == "ref*" or kind == "text-ref" or kind == "text-ref*")): builtin::abort "invalid math reference"
                 my $number = ""
                 for entry in refs:
-                    my (_,key,value) = builtin::str_partition entry "\t"
-                    if key == name: &number = value
+                    my (_,key,label) = builtin::str_partition entry "\t"
+                    if key == name:
+                        my (_,_,tail) = builtin::str_partition label "\t"
+                        my (_,_,value) = builtin::str_partition tail "\t"
+                        if not (value == ""): &number = if kind == "autoref": label else: value
                 if $number == "": builtin::abort: "unknown label in formula " + name
                 my escaped = (($number.split "&").join "&amp;").split "<"
                 my shown = ((escaped.join "&lt;").split ">").join "&gt;"
@@ -4951,6 +4998,7 @@ pub mathlink {page=false} (key: str) (caption: str) =
     my text = ((escaped.join "&lt;").split ">").join "&gt;"
     math {mathml:"<mtext data-ref='" + kind + "'>" + math_key key + " " + text + "</mtext>",}
 pub refnum {text=false} key = math_reference (if text: "text-ref" else: "ref") key
+pub autoref key = math_reference "autoref" key
 pub refnum_plain {text=false} key = math_reference (if text: "text-ref*" else: "ref*") key
 pub eqnum key = math_reference "eqref" key
 pub label(name: str) = {
@@ -7346,8 +7394,11 @@ my resolve_design(base:int, part:span) =
 // Look ahead in the already rendered spans, so a note above an arrow
 // can use a later equation's real width. Ordinary documents skip the pass.
 // Keep the counter rules, grouping and subequation suffixes shared.
-my remember_number(found: list str, name: str, value: str) =
-    if name == "": found else: found + [name + "\t" + value]
+my remember_number(found: list str, name: str, value: str, title: str, suffix: str) =
+    if name == "": found
+    else:
+        my caption = if title.contains("\t"): "" else: title.trim
+        found + [name + "\t" + caption + "\t" + suffix + "\t" + value]
 // A class can supply its own complete caption (for example 補題2).
 // Such a caption uses the printed suffix and never steps a counter.
 my caption_number(s: str) =
@@ -7365,25 +7416,34 @@ my collect_numbers(doc: rows) =
         if kind == "display":
             my eq = read_display part.content
             my parent = if eq.branch: numbering::step "equation" else: ""
-            if eq.branch: &found = remember_number $found eq.parent parent
+            my title = if part.font.english: "" else: "式"
+            if eq.branch: &found = remember_number $found eq.parent parent title ")"
             if eq.split or eq.multline:
                 my n = next_tag eq.name "" 0 "" eq.automatic
-                &found = remember_number $found eq.name n
+                &found = remember_number $found eq.name n title ")"
             else:
                 for i in 0..<(builtin::length eq.lines):
                     my row = eq.lines[i]
                     if row.hidden or not (row.aside == ""): next
                     my n = next_tag row.name parent i row.custom row.automatic
-                    &found = remember_number $found row.name n
+                    &found = remember_number $found row.name n title ")"
         else if kind == any ["division","plain-division","heading","step-heading","numbered-caption"]:
             my n = span_number part
-            my value = if n == "" and part.target.family.starts_with "texstar-":
-                my (_,number) = numbering::enclosing()
-                number
-            else: n
-            &found = remember_number $found part.target.name value
+            my (family,value) = if n == "" and part.target.family.starts_with "texstar-":
+                numbering::enclosing()
+            else: (part.target.family,n)
+            my (title,suffix) = if family == any ["section","chapter","part"]:
+                if part.font.english:
+                    (if family == "section": "Section" else if family == "chapter": "Chapter" else: "Part","")
+                else: ("第",if family == "section": "節" else if family == "chapter": "章" else: "部")
+            else if family == "figure": (if part.font.english: "Figure" else: "図","")
+            else if family == "table": (if part.font.english: "Table" else: "表","")
+            else: (part.content,"")
+            &found = remember_number $found part.target.name value title suffix
         else if kind == "caption" and not (part.target.name == ""):
-            &found = remember_number $found part.target.name (caption_number part.content)
+            my n = caption_number part.content
+            my title = if n == "": "" else: strip_last part.content n
+            &found = remember_number $found part.target.name n title ""
         else if kind == "paper" or kind == "statement-end": counter_event part
     $found
 

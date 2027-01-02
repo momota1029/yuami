@@ -902,6 +902,7 @@ fn linked_math(mut content: &str, labels: &Index<'_>, inside_link: bool) -> Resu
         }
         let op = match kind {
             "ref" | "ref*" | "text-ref" | "text-ref*" => "number-ref",
+            "autoref" => "auto-ref",
             "eqref" => "paren-ref",
             _ => return Err("unknown math reference".into()),
         };
@@ -1133,6 +1134,7 @@ fn validate(fragment: &str) -> Result<(), String> {
                 | "msqrt"
                 | "mtext"
                 | "mtext data-ref='ref'"
+                | "mtext data-ref='autoref'"
                 | "mtext data-ref='ref*'"
                 | "mtext data-ref='text-ref'"
                 | "mtext data-ref='text-ref*'"
@@ -1243,6 +1245,12 @@ fn formula_links_point_at_independent_forward_labels_without_copying_markup() {
         "<mtext><a href='#p2'>1</a></mtext><mo>,</mo><mtext><a href='#p4'>(10)</a></mtext>"
     );
     assert!(linked_math("<mtext data-ref='ref'>missing</mtext>", &labels, false).is_err());
+    let named =
+        Index::read("paragraph\nref-text 補題2\nanchor lemma later\nheading 補題2\n").unwrap();
+    assert_eq!(
+        linked_math("<mtext data-ref='autoref'>later</mtext>", &named, false).unwrap(),
+        "<mtext><a href='#p3'>補題2</a></mtext>"
+    );
     assert_eq!(
         linked_math(
             "<mtext data-ref='link-page'>later A &amp; B</mtext>",

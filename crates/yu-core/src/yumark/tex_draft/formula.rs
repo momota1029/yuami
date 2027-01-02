@@ -621,6 +621,7 @@ impl<'s> Formula<'s, '_> {
         self.at = self.s.len() - tail.len();
         self.out.references.insert(id.clone());
         let op = match name {
+            "autoref" => "autoref",
             "eqref" => "eqnum",
             _ if plain => "refnum_plain",
             _ => "refnum",
@@ -829,7 +830,7 @@ impl<'s> Formula<'s, '_> {
         if single {
             return Err(format!("unsupported argument: {command}"));
         }
-        if matches!(name, "ref" | "eqref") {
+        if matches!(name, "ref" | "eqref" | "autoref") {
             return self.reference(name, false);
         }
         if let Some(import) = match name {

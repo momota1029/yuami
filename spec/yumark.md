@@ -1374,6 +1374,10 @@ $$
 ### 数式内で番号を参照する〔要確認、印刷用テンプレートの実装記録〕
 
 数式中の `\refnum("intro")` は参照先の番号を、`\eqnum("later")` は丸括弧付きの番号を表す。
+`\autoref("lem_split")` は参照先の名前と番号を一つのリンクにする。
+例えば `A xrightarrow(\autoref("lem_split") "と" sans(\eqnum("eq_realize"))) B` と書くと、
+矢印上の「補題2」と「(18)」は別々の参照先を持ち、採番の変更に追従する。
+後者の `sans` は式番号の括弧までサンセリフ体にする。
 番号を自動更新してリンクを付けない場合は `\refnum_plain("intro")` を使う。LaTeX では `\ref*{intro}` に戻る。
 枝番号の英字を本文と同じ立体で組むときは `\refnum(text=true, "eq_left")` とする。
 `\refnum_plain` でも同じ引数を使える。LaTeX では `\text{\ref{…}}` と `\text{\ref*{…}}` に対応する。

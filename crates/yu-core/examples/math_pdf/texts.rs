@@ -82,8 +82,14 @@ impl Texts {
     ) -> Self {
         let slides = args.first().is_some_and(|mode| mode == "--flow") && slide_math(source);
         let capitals = sans_math(source);
+        let sans_equations = !slides
+            && source.contains(r"\eqnum")
+            && source
+                .split("sans")
+                .skip(1)
+                .any(|tail| tail.trim_start().starts_with('('));
         let bold_fences = !slides && highlight_math(source);
-        if (!strings.is_empty() || capitals || bold_fences)
+        if (!strings.is_empty() || capitals || bold_fences || sans_equations)
             && !slides
             && !japanese_article(source)
             && ams_text(source)
@@ -120,6 +126,9 @@ impl Texts {
                 }
                 if sans_text(source) {
                     slots.extend([("2".to_owned(), 2), ("10".to_owned(), 10)]);
+                }
+                if sans_equations {
+                    Self::sans_operators(&mut slots);
                 }
                 if capitals {
                     // OT1 has eleven upright Greek capitals which have no
@@ -159,7 +168,10 @@ impl Texts {
                 false,
             );
         }
-        if !slides && ((strings.is_empty() && !bold_fences) || !japanese_article(source)) {
+        if !slides
+            && ((strings.is_empty() && !bold_fences && !sans_equations)
+                || !japanese_article(source))
+        {
             return Self::prepare(faces.iter().map(AsRef::as_ref), args, strings);
         }
         let scale = japanese_scale(source).unwrap_or(1000);
@@ -239,11 +251,15 @@ impl Texts {
         // The stock Beamer theme uses separate OT1 alphabets for
         // operators and variables. The custom slide-v1 families above
         // keep their own variables even when both occur in one program.
-        if slides && source.contains("\"sansmath\"") && source.contains("std::mark::beamer::theme")
-        {
+        let stock = slides
+            && source.contains("\"sansmath\"")
+            && source.contains("std::mark::beamer::theme");
+        if stock || sans_equations {
+            Self::sans_operators(&mut slots);
+        }
+        if stock {
             slots.push(("bsb".to_owned(), 7));
-            for (i, slot) in [14, 9, 10, 8, 11].into_iter().enumerate() {
-                slots.push((format!("bss{i}"), slot));
+            for i in 0..5 {
                 if let Some(start) = extended.sans_oblique {
                     slots.push((format!("bsi{i}"), start + i));
                 }
@@ -272,6 +288,12 @@ impl Texts {
             scale,
             !slides,
         )
+    }
+
+    fn sans_operators(slots: &mut Vec<(String, usize)>) {
+        for (i, slot) in [14, 9, 10, 8, 11].into_iter().enumerate() {
+            slots.push((format!("bss{i}"), slot));
+        }
     }
 
     // In math a script changes the design size and a subscript can
@@ -496,9 +518,67 @@ pub(super) fn reference_texts<'a>(
             strings.insert(caption.to_owned());
         }
     }
-    if !sources
-        .clone()
-        .any(|s| s.contains(r"\eqnum") || s.contains(r"\refnum"))
+    let automatic = sources.clone().any(|s| s.contains(r"\autoref"));
+    if automatic {
+        // The document renderer supplies these captions after the math
+        // strings have been measured. Measure them at script sizes too.
+        strings.extend(
+            [
+                "補題",
+                "定理",
+                "命題",
+                "系",
+                "例",
+                "演習",
+                "定義",
+                "注意",
+                "式",
+                "図",
+                "表",
+                "第",
+                "節",
+                "章",
+                "部",
+                "Lemma",
+                "Theorem",
+                "Proposition",
+                "Corollary",
+                "Example",
+                "Exercise",
+                "Definition",
+                "Remark",
+                "Section",
+                "Chapter",
+                "Part",
+                "Figure",
+                "Table",
+            ]
+            .map(String::from),
+        );
+        // Only take the first positional literal of a user-defined heading.
+        for tail in sources.clone().flat_map(|s| s.split("newtheorem").skip(1)) {
+            let Some(args) = tail.trim_start().strip_prefix('(') else {
+                continue;
+            };
+            for arg in args.split([',', ')', '\n', '\r']) {
+                let arg = arg.trim();
+                if let Some(name) = arg.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
+                    let name = name.trim();
+                    if !name.is_empty() && !name.contains(['\\', '"', '\t']) {
+                        strings.insert(name.to_owned());
+                    }
+                    break;
+                }
+                if !arg.contains('=') {
+                    break;
+                }
+            }
+        }
+    }
+    if !automatic
+        && !sources
+            .clone()
+            .any(|s| s.contains(r"\eqnum") || s.contains(r"\refnum"))
     {
         return;
     }
@@ -546,6 +626,22 @@ fn upright_measurements_supply_roman_letters_and_ligatures() {
     );
     assert_eq!(dynamic.len(), 67);
     assert!(dynamic.contains("Z") && dynamic.contains("7"));
+}
+
+#[test]
+fn automatic_reference_captions_only_measure_literal_names_when_used() {
+    let mut strings = BTreeSet::new();
+    let headings = r#"my hint = newtheorem(style="remark", "ヒント", "h", "section")
+my other = newtheorem("computed " + suffix, "b", "section")"#;
+    reference_texts([headings].into_iter(), &mut strings);
+    assert!(strings.is_empty());
+    reference_texts([r#"\autoref("x")"#, headings].into_iter(), &mut strings);
+    for name in ["補題", "ヒント", "Theorem"] {
+        assert!(strings.contains(name));
+    }
+    for other in ["remark", "h", "computed", "section"] {
+        assert!(!strings.contains(other));
+    }
 }
 
 #[test]
@@ -1021,6 +1117,35 @@ mod tests {
             let texts = super::Texts::prepare_flow(&faces, &mut args, Default::default(), tag);
             assert_eq!(args, [mode]);
             assert!(texts.runs.is_empty());
+        }
+    }
+
+    #[test]
+    #[ignore = "requires YUMARK_FONTS including the Latin Modern Sans optical faces"]
+    fn sans_equation_links_use_cmss8_in_scripts_even_without_other_literals() {
+        let dir = std::path::PathBuf::from(std::env::var_os("YUMARK_FONTS").unwrap());
+        let mut faces = vec![Vec::new(), Vec::new()];
+        faces.extend(
+            super::ROMAN
+                .into_iter()
+                .chain(super::JAPANESE)
+                .map(|(name, _)| std::fs::read(dir.join(name)).unwrap()),
+        );
+        for template in ["use std::mark::js::*", "use std::mark::ams::*"] {
+            let mut args = vec!["--flow".to_owned()];
+            let source = format!(
+                r#"{template}
+$ A xrightarrow(sans(\eqnum("a"))) B $"#
+            );
+            let texts = super::Texts::prepare_flow(&faces, &mut args, Default::default(), &source);
+            for (key, metrics) in [("bss0:(<", "413 750 250 0"), ("bss0:1<", "531 656 0 0")] {
+                let record = args[2].lines().find_map(|l| l.strip_prefix(key)).unwrap();
+                let (i, value) = record.split_once(' ').unwrap();
+                assert_eq!(
+                    (texts.runs[i.parse::<usize>().unwrap()].0, value),
+                    (14, metrics)
+                );
+            }
         }
     }
 

@@ -3086,6 +3086,55 @@ fn a_literal_equation_withdraws_all_dependent_math_handles() {
 }
 
 #[test]
+fn math_autoref_keeps_the_forward_target_and_its_name_in_one_link() {
+    let d = draft(
+        r"\section{Test}
+\[ A\xrightarrow{\text{\autoref{sec:after}と}\autoref{sec:after}} B \]
+\subsection{Later}\label{sec:after}",
+    );
+    let source = d["source"].as_str().unwrap();
+    assert_eq!(
+        source.matches(r#"\autoref("sec_after")"#).count(),
+        2,
+        "{source}"
+    );
+
+    let source = r#"use std::mark::format::*
+use std::mark::typeset::*
+use std::mark::*
+use std::mark::js::*
+use std::mark::print::*
+
+my lemma = newtheorem("補題", "thm", "section")
+jsarticle(manuscript::get())
+...
+
+# 準備
+
+$$ A xrightarrow(\autoref("later") "と" \refnum("later")) B $$
+
+$$ "は"sans(\eqnum("later"))"の条件" $$
+
+\lemma(ref="later"){One.}
+"#;
+    for name in ["補題", "命題"] {
+        let tex = render_latex(&source.replace("補題", name));
+        assert!(
+            tex.contains(&format!(
+                r"\text{{\hyperref[later]{{{name}~\ref*{{later}}\null}}と}}"
+            )),
+            "{tex}"
+        );
+        assert!(tex.contains(r"\ref{later}"), "{tex}");
+        assert!(
+            tex.contains(r"\text{は\hyperref[later]{\textsf{(\ref*{later})}}の条件}"),
+            "{tex}"
+        );
+        assert!(!tex.contains('\0'));
+    }
+}
+
+#[test]
 fn math_notes_keep_each_number_as_a_reference_even_before_its_label() {
     let source = r#"use std::mark::format::*
 use std::mark::typeset::*

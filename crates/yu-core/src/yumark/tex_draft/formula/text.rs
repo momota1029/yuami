@@ -25,6 +25,7 @@ impl Formula<'_, '_> {
                     '$' | '}' => break,
                     '\\' if self.rest().starts_with(r"\ref{")
                         || self.rest().starts_with(r"\ref*{")
+                        || self.rest().starts_with(r"\autoref{")
                         || self.rest().starts_with(r"\eqref{") =>
                     {
                         break;
@@ -54,6 +55,8 @@ impl Formula<'_, '_> {
                 Some("ref")
             } else if self.take_command("eqref")? {
                 Some("eqref")
+            } else if self.take_command("autoref")? {
+                Some("autoref")
             } else {
                 None
             };

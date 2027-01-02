@@ -431,6 +431,13 @@ struct Index {
     here_float: bool,
 }
 impl Index {
+    fn named_link(&self, name: &str, title: &str) -> Tex {
+        let id = self.label_key(name);
+        Ok(format!(
+            r"\hyperref[{id}]{{{}~\ref*{{{id}}}\null}}",
+            escape(title)?
+        ))
+    }
     fn label(&mut self, name: &str, family: &str, title: &str) -> Tex {
         if name.is_empty() {
             return Ok(String::new());
@@ -574,11 +581,7 @@ impl Index {
                     // Several names can share the same claim counter.
                     // Keep hyperref's tied space and terminating \null,
                     // but take the name from this individual destination.
-                    let id = self.label_key(name);
-                    return Ok(format!(
-                        r"\hyperref[{id}]{{{}~\ref*{{{id}}}\null}}",
-                        escape(title)?
-                    ));
+                    return self.named_link(name, title);
                 }
                 let prefix = match (family.as_str(), ja) {
                     ("equation", false) => "",
@@ -616,13 +619,30 @@ impl Index {
         // once, after all names have been registered.
         let resolve = |key: &str| -> Tex {
             if let Some(pair) = key.strip_prefix("math:") {
-                let (cmd @ ("ref" | "ref*" | "eqref" | "label"), name) =
+                let (cmd @ ("ref" | "ref*" | "eqref" | "autoref" | "label"), name) =
                     pair.split_once(':').ok_or("invalid math reference")?
                 else {
                     return Err("invalid math reference".into());
                 };
-                if !self.labels.contains_key(name) {
-                    return Err(format!("unknown label {name:?}"));
+                let (family, title) = self
+                    .labels
+                    .get(name)
+                    .ok_or_else(|| format!("unknown label {name:?}"))?;
+                if cmd == "autoref"
+                    && !title.is_empty()
+                    && !matches!(
+                        family.as_str(),
+                        "section"
+                            | "chapter"
+                            | "part"
+                            | "equation"
+                            | "figure"
+                            | "table"
+                            | "texpoint"
+                            | "tex-bib"
+                    )
+                {
+                    return self.named_link(name, title);
                 }
                 return Ok(if cmd == "label" {
                     self.label_key(name)

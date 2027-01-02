@@ -167,8 +167,27 @@ pub(super) fn fraction(n: Element<'_>, style: &str, choose: bool) -> Tex {
 // extra ordinary atoms (which would change binary and relation spacing).
 pub(super) fn sequence(items: &[Element<'_>]) -> Tex {
     let mut out = String::new();
+    let mut previous_text = false;
+    let mut previous_link = false;
     for (i, &item) in items.iter().enumerate() {
         let value = render(item)?;
+        // Keep Japanese prose and its linked label in the same text box.
+        // Separate boxes change pTeX's inter-script glue on both edges.
+        let link = item.attribute("data-ref") == Some("autoref")
+            || value.starts_with("\\text{\\hyperref[\0math:label:");
+        let text = item.has_tag_name("mtext") && item.attributes().len() == 0;
+        let join = (previous_text && link) || (previous_link && text);
+        previous_text = text;
+        previous_link = link;
+        if join
+            && let Some(tail) = value.strip_prefix(r"\text{")
+            && tail.ends_with('}')
+            && out.ends_with('}')
+        {
+            out.pop();
+            out.push_str(tail);
+            continue;
+        }
         let argument = i > 0
             && item.has_tag_name("mrow")
             && matches!(
