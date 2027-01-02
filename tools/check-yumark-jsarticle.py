@@ -3843,6 +3843,13 @@ $$
 以上。""")
     a, _, result = typeset(root, tool, yu, tex)
     check_export_rows(root, a)
+    # rows() sorts by position. Check the stream separately so a right
+    # tag cannot be copied before its equation, even on the same baseline.
+    def copied(pdf):
+        raw = run(root, "mutool", "draw", "-q", "-F", "txt", "-o", "-", pdf)
+        return b"".join(raw.split())
+    if copied("native.pdf") != copied("original.pdf"):
+        raise ValueError("numbered equations out of reading order")
 
 
 def check_list_tag(root, tool):
