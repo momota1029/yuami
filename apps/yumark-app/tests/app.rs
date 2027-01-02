@@ -191,6 +191,15 @@ fn live_diagnostics_point_into_the_draft_before_derive_expansion() {
             "{error}"
         );
         assert!(!error.contains("--> line"), "{error}");
+        let error = app
+            .reload("act score:\n    our changed: int -> ()\nscore::changed 1")
+            .unwrap_err();
+        let headline = error.lines().next().unwrap();
+        assert!(
+            headline.starts_with("3:1") && headline.contains("score::changed"),
+            "{error}"
+        );
+        assert!(!headline.contains("Mark {"), "{error}");
         let error = app.reload("my broken = (").unwrap_err();
         assert!(
             error.starts_with("1:") && error.contains("syntax error"),

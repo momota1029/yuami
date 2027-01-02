@@ -68,7 +68,7 @@ impl Source {
         } else if let Some(shape) = err.shape.as_deref() {
             shape.to_string()
         } else {
-            format!("{:?}", err.cause)
+            err.summary()
         };
         if let Some(file) = err.source {
             return format!("{} · {reason}", file.display());
