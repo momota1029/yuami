@@ -127,6 +127,67 @@ cargo run --locked -p yumark-app -- click apps/yumark-app/examples/components.yu
 - `show_components` が保存領域を管理する。親が `mcp::state()` と `show_app` で状態の並びを決める方式は、
   [親が二つの値を管理する例](examples/counters.yu)のとおり引き続き使える。
 
+## 子の変更を親に知らせる
+
+[校正記録](examples/proofreading.yu)では、項目ごとに件数を数える。親の節は自分の小計を、
+外側の記録欄は全体で最後に変わった項目を表示する。たとえば「誤字」の［＋1］を押すと、
+「誤字」と「本文」の小計が 1 件ずつ増え、「図版」の小計は変わらない。
+
+```yu
+\logbook{
+# 本文
+\section("text"){
+\tally("typo")[誤字]
+
+\tally("style")[表記ゆれ]
+}
+
+# 図版
+\section("figures"){
+\tally("number")[図番号]
+
+\tally("caption")[キャプション]
+}
+}
+```
+
+子は `act correction` に `our changed: (str, int, int) -> ()` を宣言し、
+`RenderBlock` の `type effects` に `correction` を加える。
+ボタンを押した回にだけ、`adjust` が自分の件数を更新して、項目名と変更前後の件数を送る。
+
+```yu
+my adjust delta =
+    my next = n + delta
+    set next
+    correction::changed (x.label, n, next)
+```
+
+親が受け取る本文の型を `body: screen -> [correction] _` と書く。
+`[correction]` は、この本文が起こす `correction` を親の `catch` で処理してよいという指定である。
+親は本文を描く計算を次の `listen` で包む。
+
+```yu
+my listen(view: [correction] _, sum: int) = catch view:
+    correction::changed (label, before, after), k ->
+        my next = sum + (after - before)
+        save next
+        activity::notice "%{label}　%{before} → %{after} 件"
+        listen(k(), next)
+    page -> page
+```
+
+`save` は節の小計を更新する。`activity::notice` はさらに外側の `logbook` が受け取る。
+`listen(k(), next)` は残りの描画を再び包むので、一度の操作で次の通知が来ても新しい小計から続けられる。
+途中で親が `builtin::abort` を呼ぶと、子の変更も含めて直前の画面と状態が残る。
+
+```sh
+cargo run --locked -p yumark-app -- click apps/yumark-app/examples/proofreading.yu typo_add style_add number_add typo_sub
+```
+
+この順に押すと「本文」と「図版」の小計は各 1 件になる。直近の変更は「誤字　1 → 0 件」である。
+`Unhandled("correction::changed")` が出たら、`catch` の腕と、子の本文を受け取る引数の
+`[correction]` を確認する。詳しくは[効果とハンドラ](../../spec/05-effects.md)の §5.3–5.5 を参照。
+
 ## 中央の作業領域と右側のタブを定義する
 
 [見本の末尾原稿](examples/book.yu)では、原稿と目次に別々の編集操作を割り当てる。

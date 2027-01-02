@@ -576,3 +576,68 @@ show_components manuscript::get()
         assert_eq!(text(app, "A"), "4");
     });
 }
+
+const PROOFREADING: &str = include_str!("../examples/proofreading.yu");
+
+#[test]
+fn child_notifies_its_section_and_the_shared_log_in_one_revision() {
+    with_source(PROOFREADING, |app| {
+        assert_eq!(text(app, "latest"), "直近の変更　記録なし");
+        let change = app.click(1, "typo_add").unwrap();
+        assert_eq!(change.revision, 2);
+        assert_eq!(text(app, "typo_value"), "誤字　1 件");
+        assert_eq!(text(app, "text_sum"), "小計　1 件");
+        assert_eq!(text(app, "figures_sum"), "小計　0 件");
+        assert_eq!(text(app, "latest"), "直近の変更　誤字　0 → 1 件");
+
+        call(app, "press", json!({"key":"style_add"})).unwrap();
+        app.click(3, "number_add").unwrap();
+        assert_eq!(text(app, "text_sum"), "小計　2 件");
+        assert_eq!(text(app, "figures_sum"), "小計　1 件");
+        assert_eq!(text(app, "latest"), "直近の変更　図番号　0 → 1 件");
+        call(app, "press", json!({"key":"typo_sub"})).unwrap();
+        assert_eq!(text(app, "text_sum"), "小計　1 件");
+        assert_eq!(text(app, "latest"), "直近の変更　誤字　1 → 0 件");
+        assert!(call(app, "press", json!({"key":"typo_sub"})).is_err());
+        let before = app.screen().to_vec();
+        app.reload(PROOFREADING).unwrap();
+        assert_eq!(app.screen(), before);
+    });
+}
+
+#[test]
+fn both_parents_handle_the_next_notification_in_the_same_action() {
+    with_source(PROOFREADING, |app| {
+        let twice = PROOFREADING.replace(
+            "set next\n            correction::changed (x.label, n, next)",
+            "set (next + delta)
+            correction::changed (x.label, n, next)
+            correction::changed (x.label, next, next + delta)",
+        );
+        app.reload(&twice).unwrap();
+        app.click(app.revision(), "typo_add").unwrap();
+        assert_eq!(text(app, "typo_value"), "誤字　2 件");
+        assert_eq!(text(app, "text_sum"), "小計　2 件");
+        assert_eq!(text(app, "latest"), "直近の変更　誤字　1 → 2 件");
+    });
+}
+
+#[test]
+fn rejected_notification_keeps_the_child_and_both_parents_unchanged() {
+    with_source(PROOFREADING, |app| {
+        app.click(1, "typo_add").unwrap();
+        let rejected = PROOFREADING.replace("save message", r#"builtin::abort "記録できません""#);
+        app.reload(&rejected).unwrap();
+        let rev = app.revision();
+        let before = app.screen().to_vec();
+        let error = app.click(rev, "style_add").unwrap_err();
+        assert!(error.contains("記録できません"), "{error}");
+        assert_eq!(app.revision(), rev);
+        assert_eq!(app.screen(), before);
+        app.reload(PROOFREADING).unwrap();
+        assert_eq!(app.screen(), before);
+        app.click(app.revision(), "style_add").unwrap();
+        assert_eq!(text(app, "text_sum"), "小計　2 件");
+        assert_eq!(text(app, "style_value"), "表記ゆれ　1 件");
+    });
+}

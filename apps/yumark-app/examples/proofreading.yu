@@ -1,0 +1,77 @@
+// 校正項目は自分の件数を更新し、変更前後の値を親に伝える。
+act correction:
+    our changed: (str, int, int) -> ()
+
+act activity:
+    our notice: str -> ()
+
+struct counter {key:str, label:str}
+my tally key title = counter {key:key, label:title screen_target,}
+
+my undo n key (action: [_] ()) title =
+    if n == 0: screen_fragment {packet:"",}
+    else: trigger key action title
+
+impl RenderBlock screen counter:
+    type effects = [press, local, correction]
+    our f.render_block x = component "counter" x.key 0: \n set ->
+        my adjust delta =
+            my next = n + delta
+            set next
+            correction::changed (x.label, n, next)
+        row x.key: '{
+            \editor(x.key + "_value", "%{x.label}　%{n} 件")
+
+            \trigger(x.key + "_add", adjust 1)[＋1]
+
+            \undo(n, x.key + "_sub", adjust (-1))[−1]
+        }
+
+// 子の状態を読まず、届いた差分だけを小計に加える。
+my section key (body: screen -> [correction] _) = component "section" key 0: \total save ->
+    my listen(view: [correction] _, sum: int) = catch view:
+        correction::changed (label, before, after), k ->
+            my next = sum + (after - before)
+            save next
+            activity::notice "%{label}　%{before} → %{after} 件"
+            listen(k(), next)
+        page -> page
+    column key: '{
+        \editor(key + "_sum", "小計　%{total} 件")
+
+        \listen(column (key + "_items") body, total)
+    }
+
+// 各節からの通知を受け、最後の一件を表示する。
+my logbook (body: screen -> [activity] _) = component "logbook" "last" "記録なし": \latest save ->
+    my record(view: [activity] _) = catch view:
+        activity::notice message, k ->
+            save message
+            record k()
+        page -> page
+    workspace: '{
+        # 校正記録
+        \editor("latest", "直近の変更　%{latest}")
+
+        \record(column "sections" body)
+    }
+
+show_components manuscript::get()
+
+...
+
+\logbook{
+# 本文
+\section("text"){
+\tally("typo")[誤字]
+
+\tally("style")[表記ゆれ]
+}
+
+# 図版
+\section("figures"){
+\tally("number")[図番号]
+
+\tally("caption")[キャプション]
+}
+}

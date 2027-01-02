@@ -32,6 +32,22 @@ async test => {
     const result = "3 件中 2 件\n合計 113 ms";
     const flight = () => performance.getEntriesByType("resource").filter(item => item.name.startsWith("file:")).length;
     switch (test) {
+    case "proofreading":
+        equal(control("typo_sub"), null);
+        await click("typo_add");
+        await click("style_add");
+        text("text_sum", "小計　2 件");
+        text("figures_sum", "小計　0 件");
+        await click("number_add");
+        text("latest", "直近の変更　図番号　0 → 1 件");
+        await click("typo_sub");
+        text("typo_value", "誤字　0 件");
+        equal(control("typo_sub"), null);
+        text("text_sum", "小計　1 件");
+        text("figures_sum", "小計　1 件");
+        text("latest", "直近の変更　誤字　1 → 0 件");
+        equal(alert(), "");
+        break;
     case "components":
         await click("a_add");
         await click("toggle_a");
