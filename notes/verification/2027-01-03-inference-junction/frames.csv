@@ -1,0 +1,13 @@
+phase,op,shared,ops,depth
+1,enter_condition,False,7636,27245
+1,enter_condition,True,6332,16789
+1,leave_condition,False,13968,58002
+1,pop,False,1,1
+1,push,False,107,0
+1,push,True,3310,6070
+2,enter_condition,False,7636,27245
+2,enter_condition,True,6332,16789
+2,leave_condition,False,13968,58002
+2,pop,False,1,1
+2,push,False,107,0
+2,push,True,3310,6070

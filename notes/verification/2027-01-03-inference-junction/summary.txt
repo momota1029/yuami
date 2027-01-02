@@ -1,0 +1,144 @@
+pass 1 matches 5100 self ns 1020251167
+control [('blocked', 2209), ('strict', 1725), ('wide', 1166)]
+table [('local', 1675), ('none', 3425)]
+pass 2 matches 5100 self ns 540576800
+control [('blocked', 2209), ('strict', 1725), ('wide', 1166)]
+table [('local', 1675), ('none', 3425)]
+check_label obs 100 matches 65 self ns 2149900
+ labels [(('unexpected-jump', 'ok', 'wide'), 65)]
+ slots [(('none', '0'), 65)] writes / read / after 0 0 0
+for_in obs 1688 matches 1023 self ns 70478915
+ labels [(('retry', 'retry', 'blocked'), 1023)]
+ slots [(('local', '2'), 782), (('none', '0'), 241)] writes / read / after 1483 699 0
+numbers obs 50 matches 36 self ns 4046553
+ labels [(('unexpected-jump', 'changed-patch', 'blocked'), 36)]
+ slots [(('local', '2'), 36)] writes / read / after 216 216 0
+select_row obs 50 matches 34 self ns 5315179
+ labels [(('unexpected-jump', 'ok', 'wide'), 34)]
+ slots [(('local', '2'), 34)] writes / read / after 204 170 0
+parse obs 168 matches 106 self ns 9379566
+ labels [(('unexpected-jump', 'changed-patch', 'blocked'), 101), (('unexpected-jump', 'ok', 'wide'), 5)]
+ slots [(('local', '2'), 106)] writes / read / after 318 318 0
+append obs 65 matches 42 self ns 1599601
+ labels [(('changed-patch', 'changed-patch', 'blocked'), 2), (('ok', 'ok', 'strict'), 4), (('unexpected-jump', 'changed-patch', 'blocked'), 36)]
+ slots [(('local', '2'), 36), (('none', '0'), 6)] writes / read / after 108 108 0
+incomplete obs 50 matches 0 self ns 0
+ labels []
+ slots [] writes / read / after 0 0 0
+with conditions qualify 3369 outer [('calls', 1103), ('work', 4865), ('body_ns', 193456748)] files 6
+internal labels incl joins qualify 1169 outer [('calls', 812), ('work', 1989), ('body_ns', 60957302)] files 6
+local closure accesses qualify 1169 outer [('calls', 812), ('work', 1989), ('body_ns', 60957302)] files 6
+no closure access qualify 1021 outer [('calls', 664), ('work', 1273), ('body_ns', 35114577)] files 6
+strict labels qualify 3 outer [('calls', 3), ('work', 3), ('body_ns', 47651)] files 2
+no named write qualify 3 outer [('calls', 3), ('work', 3), ('body_ns', 47651)] files 2
+pass 1 table ops 4817 writes 3026 observed 1782
+pass 2 table ops 4817 writes 3026 observed 1782
+visibility enter_condition False 7636 27245
+visibility enter_condition True 6332 16789
+visibility leave_condition False 13968 58002
+visibility pop False 1 1
+visibility push False 107 0
+visibility push True 3310 6070
+alloc 1 events 6218882 6211145 -7737 -0.124%
+alloc 1 units 849093719 847464820 -1628899 -0.192%
+alloc 2 events 4602592 4594849 -7743 -0.168%
+alloc 2 units 620052547 618424533 -1628014 -0.263%
+cpu 1 748006129 743706774 -0.575%
+cpu 2 751028858 748879255 -0.286%
+cpu 3 789600178 759738775 -3.782%
+cpu median and range -0.575% [-3.782%, -0.286%]
+wall 1 748414282 777527788 +3.890%
+wall 2 751420053 774079591 +3.016%
+wall 3 819932128 760043494 -7.304%
+wall median and range +3.016% [-7.304%, +3.890%]
+branch observations [(('ok', 'same', 'True'), 5087), (('outside-pc', 'same', 'False'), 13)]
+payload observations [(('encoded', 'same'), 1675), (('none', 'same'), 3425)]
+projection [(('none',), 1731), (('same',), 3369)]
+check_label [(('True', 'ok', 'same', 'none', 'same'), 65)]
+  retry / cut / removed / unaccounted 0 0 0 0
+for_in [(('True', 'ok', 'none', 'none', 'same'), 6), (('True', 'ok', 'same', 'encoded', 'same'), 782), (('True', 'ok', 'same', 'none', 'same'), 235)]
+  retry / cut / removed / unaccounted 1138 29 58 0
+numbers [(('True', 'ok', 'same', 'encoded', 'same'), 36)]
+  retry / cut / removed / unaccounted 0 72 144 0
+select_row [(('True', 'ok', 'same', 'encoded', 'same'), 34)]
+  retry / cut / removed / unaccounted 0 0 0 0
+parse [(('True', 'ok', 'same', 'encoded', 'same'), 106)]
+  retry / cut / removed / unaccounted 0 101 202 0
+append [(('True', 'ok', 'none', 'none', 'same'), 4), (('True', 'ok', 'same', 'encoded', 'same'), 36), (('True', 'ok', 'same', 'none', 'same'), 2)]
+  retry / cut / removed / unaccounted 0 40 80 0
+projected, matching, local qualify 3356 outer [('calls', 1096), ('work', 4857), ('body_ns', 193236888)] files 6
+both side snapshots qualify 3274 outer [('calls', 1079), ('work', 4724), ('body_ns', 187026413)] files 6
+no named write qualify 2734 outer [('calls', 1004), ('work', 4266), ('body_ns', 168321213)] files 6
+no table access qualify 1409 outer [('calls', 850), ('work', 2047), ('body_ns', 63918478)] files 6
+only label or alias bits on either side qualify 912 outer [('calls', 726), ('work', 983), ('body_ns', 23022875)] files 6
+for_in [(('0', '0', '-'), 222), (('1', '0', 'symbol0.1'), 462), (('3', '2', 'mixed.2|symbol.1|symbol0.1'), 266), (('4', '2', 'mixed.2|symbol.1|symbol0.1'), 2), (('6', '5', 'mixed.2|symbol.1|symbol0.1'), 29)]
+for_in qualify 981 outer [('calls', 871), ('work', 1214), ('body_ns', 76466819)] files 4
+for_in no named write qualify 489 outer [('calls', 441), ('work', 711), ('body_ns', 39920366)] files 4
+check_label qualify 65 outer [('calls', 65), ('work', 65), ('body_ns', 2149900)] files 1
+check_label no named write qualify 65 outer [('calls', 65), ('work', 65), ('body_ns', 2149900)] files 1
+numbers qualify 35 outer [('calls', 35), ('work', 630), ('body_ns', 22684544)] files 1
+numbers no named write qualify 35 outer [('calls', 35), ('work', 630), ('body_ns', 22684544)] files 1
+select_row qualify 34 outer [('calls', 34), ('work', 374), ('body_ns', 12511645)] files 1
+select_row no named write qualify 0 outer [] files 0
+history 0 predictions 3015 miss 281 [(('alias',), 15), (('cells',), 145), (('literal',), 3), (('missing-name',), 17), (('outside',), 5), (('roots',), 4), (('steps',), 64), (('template',), 4), (('untraced',), 24)]
+  post hoc change in call tree [(('decision',), 4), (('length',), 13), (('route',), 143), (('same',), 98), (('shape',), 23)] among hits [(('same',), 2734)]
+  for_in 502 [(('cells',), 13), (('same',), 489)]
+  numbers 35 [(('same',), 35)]
+  check_label 71 [(('cells',), 6), (('same',), 65)]
+  parse 112 [(('cells',), 6), (('same',), 106)]
+  incomplete 19 [(('outside',), 5), (('steps',), 14)]
+  select_row 0 []
+history 1 predictions 1688 miss 36 [(('cells',), 5), (('missing-name',), 5), (('roots',), 1), (('steps',), 25)]
+  post hoc change in call tree [(('length',), 1), (('route',), 5), (('same',), 29), (('shape',), 1)] among hits [(('same',), 1652)]
+  for_in 394 [(('same',), 394)]
+  numbers 23 [(('same',), 23)]
+  check_label 42 [(('same',), 42)]
+  parse 65 [(('same',), 65)]
+  incomplete 0 []
+  select_row 0 []
+history 2 predictions 1139 miss 7 [(('cells',), 1), (('missing-name',), 3), (('steps',), 3)]
+  post hoc change in call tree [(('route',), 1), (('same',), 6)] among hits [(('same',), 1132)]
+  for_in 316 [(('same',), 316)]
+  numbers 14 [(('same',), 14)]
+  check_label 24 [(('same',), 24)]
+  parse 38 [(('same',), 38)]
+  incomplete 0 []
+  select_row 0 []
+history 3 predictions 750 miss 4 [(('missing-name',), 3), (('steps',), 1)]
+  post hoc change in call tree [(('same',), 4)] among hits [(('same',), 746)]
+  for_in 248 [(('same',), 248)]
+  numbers 7 [(('same',), 7)]
+  check_label 11 [(('same',), 11)]
+  parse 18 [(('same',), 18)]
+  incomplete 0 []
+  select_row 0 []
+for_in differences [(('route', 'finite/dag/1/1', 'finite/reuse/2/2'), 3), (('route', 'finite/prepare/3/3', 'finite/dag/1/1'), 1), (('route', 'finite/reuse/2/2', 'finite/dag/1/1'), 3), (('route', 'missing/prepare/6/7', 'missing/reuse/1/6'), 6)]
+same tree, missed [(('accumulate', 'template'), 1), (('add', 'literal'), 1), (('beta_z', 'untraced'), 1), (('column', 'roots'), 2), (('column_at', 'roots'), 1), (('dense_indices', 'steps'), 2), (('design', 'untraced'), 2), (('draw', 'steps'), 5), (('incomplete', 'outside'), 5), (('incomplete', 'steps'), 14), (('lm', 'untraced'), 1), (('locate', 'steps'), 6), (('map_fold', 'missing-name'), 3), (('map_fold', 'steps'), 1), (('mean', 'steps'), 3), (('merge_from', 'steps'), 5), (('merge_runs', 'steps'), 6), (('norm', 'template'), 1), (('norm_of', 'template'), 1), (('one', 'literal'), 1), (('panel', 'untraced'), 3), (('permute', 'steps'), 2), (('predict_row', 'roots'), 1), (('prepare_series', 'literal'), 1), (('probability', 'template'), 1), (('reduced', 'steps'), 6), (('rms', 'steps'), 1), (('rms_rows', 'steps'), 1), (('same_length', 'alias'), 1), (('sample', 'steps'), 2), (('sample_indices', 'steps'), 2), (('scaled_design', 'untraced'), 2), (('section', 'untraced'), 1), (('shuffle', 'steps'), 2), (('sparse_indices', 'steps'), 2), (('step', 'untraced'), 1), (('sum', 'steps'), 2), (('take_rows', 'untraced'), 1), (('use_prefix', 'steps'), 2), (('weighted_lm', 'untraced'), 2)]
+exclude all own tested 2877 miss 147 deps 12440 [(('length',), 9), (('route',), 20), (('same',), 98), (('shape',), 20)]
+exclude all any_save tested 1441 miss 43 deps 5387 [(('length',), 6), (('same',), 27), (('shape',), 10)]
+exclude all dep_save tested 2367 miss 88 deps 9011 [(('length',), 9), (('same',), 65), (('shape',), 14)]
+exclude for_in own tested 492 miss 3 deps 1165 [(('route',), 3)]
+exclude for_in any_save tested 298 miss 0 deps 576 []
+exclude for_in dep_save tested 450 miss 0 deps 945 []
+exclude numbers own tested 35 miss 0 deps 560 []
+exclude numbers any_save tested 8 miss 0 deps 128 []
+exclude numbers dep_save tested 21 miss 0 deps 336 []
+exclude check_label own tested 65 miss 0 deps 195 []
+exclude check_label any_save tested 16 miss 0 deps 48 []
+exclude check_label dep_save tested 38 miss 0 deps 114 []
+exclude incomplete own tested 19 miss 19 deps 266 [(('same',), 19)]
+exclude incomplete any_save tested 5 miss 5 deps 70 [(('same',), 5)]
+exclude incomplete dep_save tested 10 miss 10 deps 140 [(('same',), 10)]
+simple retry own 993 [(('cells',), 10), (('missing-name',), 6), (('roots',), 1), (('same',), 958), (('steps',), 17), (('template',), 1)] deps 3104
+conditional on match qualify 958 outer [('calls', 597), ('work', 1565), ('body_ns', 60975466)] files 4
+simple retry any_save 559 [(('cells',), 3), (('missing-name',), 4), (('roots',), 1), (('same',), 544), (('steps',), 7)] deps 1657
+conditional on match qualify 544 outer [('calls', 374), ('work', 792), ('body_ns', 30261610)] files 4
+simple retry dep_save 880 [(('cells',), 3), (('missing-name',), 5), (('roots',), 1), (('same',), 859), (('steps',), 12)] deps 2614
+conditional on match qualify 859 outer [('calls', 565), ('work', 1316), ('body_ns', 53644315)] files 4
+for_in stable [(('0', 'same'), 108), (('1', 'same'), 51), (('2', 'same'), 274), (('4', 'same'), 17)] [(('0', '1', '0'), 44), (('0', '6', '5'), 17), (('1', '1', '0'), 389)]
+for_in conditional on match qualify 450 outer [('calls', 406), ('work', 584), ('body_ns', 32821750)] files 4
+for_in conditional on match qualify 389 outer [('calls', 389), ('work', 389), ('body_ns', 23194516)] files 3
+miss after dependency check [(('alias',), 11), (('cells',), 4), (('literal',), 1), (('missing-name',), 12), (('outside',), 1), (('roots',), 4), (('steps',), 48), (('untraced',), 7)]
+history + dependency 1 1444 [(('missing-name',), 4), (('roots',), 1), (('same',), 1422), (('steps',), 17)]
+history + dependency 2 1013 [(('missing-name',), 3), (('same',), 1007), (('steps',), 3)]
+history + dependency 3 670 [(('missing-name',), 3), (('same',), 666), (('steps',), 1)]

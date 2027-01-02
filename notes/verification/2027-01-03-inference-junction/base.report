@@ -1,0 +1,144 @@
+alias.yu check Ok(([], [])) Ok([])
+alias.yu script [] [] Ok(["()"]) [40, 50, 44, 32, 49, 44, 32, 49, 44, 32, 50, 41, 10]
+alias.yu cps [] Ok(["()"]) [40, 50, 44, 32, 49, 44, 32, 49, 44, 32, 50, 41, 10] Ok([40, 50, 44, 32, 49, 44, 32, 49, 44, 32, 50, 41, 10])
+callback.yu check Ok(([], [])) Ok([])
+callback.yu script [] [] Ok(["()"]) [40, 51, 44, 32, 52, 44, 32, 52, 44, 32, 53, 41, 10]
+callback.yu cps [] Ok(["()"]) [40, 51, 44, 32, 52, 44, 32, 52, 44, 32, 53, 41, 10] Ok([40, 51, 44, 32, 52, 44, 32, 52, 44, 32, 53, 41, 10])
+capture.yu check Ok(([], [])) Ok([])
+capture.yu script [] [] Ok(["()"]) [40, 54, 44, 32, 49, 48, 44, 32, 54, 44, 32, 49, 48, 41, 10]
+capture.yu cps [] Ok(["()"]) [40, 54, 44, 32, 49, 48, 44, 32, 54, 44, 32, 49, 48, 41, 10] Ok([40, 54, 44, 32, 49, 48, 44, 32, 54, 44, 32, 49, 48, 41, 10])
+control.yu check Ok(([], [])) Ok([])
+control.yu script [] [] Ok(["()", "()"]) [48, 10, 49, 10, 51, 10, 55, 10]
+control.yu cps [] Ok(["()", "()"]) [48, 10, 49, 10, 51, 10, 55, 10] Ok([48, 10, 49, 10, 51, 10, 55, 10])
+cut.yu check Err(Diagnostic { source: None, range: 163..201, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }) Err(Diagnostic { source: None, range: 163..201, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+cut.yu script Err Diagnostic { source: None, range: 163..201, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }
+cut.yu cps Err Script(Diagnostic { source: None, range: 163..201, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+exit.yu check Ok(([], [])) Ok([])
+exit.yu script [] [] Ok(["()"]) [53, 10]
+exit.yu cps [] Ok(["()"]) [53, 10] Ok([53, 10])
+incompatible.yu check Err(Diagnostic { source: None, range: 74..76, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }) Err(Diagnostic { source: None, range: 74..76, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+incompatible.yu script Err Diagnostic { source: None, range: 74..76, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }
+incompatible.yu cps Err Script(Diagnostic { source: None, range: 74..76, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+poly.yu check Ok(([], [])) Ok([])
+poly.yu script [] [] Ok(["2"]) []
+poly.yu cps [] Ok(["2"]) [] Ok([])
+put.yu check Ok(([], [])) Ok([])
+put.yu script [] [] Ok(["()", "[[8, 2]]"]) []
+put.yu cps [] Ok(["()", "[[8, 2]]"]) [] Ok([])
+repeat.yu check Ok(([], [])) Ok([])
+repeat.yu script [] [] Ok(["()"]) [40, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 102, 97, 108, 115, 101, 41, 10]
+repeat.yu cps [] Ok(["()"]) [40, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 102, 97, 108, 115, 101, 41, 10] Ok([40, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 102, 97, 108, 115, 101, 41, 10])
+reversed.yu check Err(Diagnostic { source: None, range: 148..159, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }) Err(Diagnostic { source: None, range: 148..159, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+reversed.yu script Err Diagnostic { source: None, range: 148..159, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }
+reversed.yu cps Err Script(Diagnostic { source: None, range: 148..159, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+unhandled.yu check Err(Diagnostic { source: None, range: 13..19, cause: Unhandled(Mark { parent: 0, op: 0, weight: [] }), constructor: None, operation: Some("return"), shape: None, origins: None, syntax_detail: None }) Err(Diagnostic { source: None, range: 13..19, cause: Unhandled(Mark { parent: 0, op: 0, weight: [] }), constructor: None, operation: Some("return"), shape: None, origins: None, syntax_detail: None })
+unhandled.yu script Err Diagnostic { source: None, range: 13..19, cause: Unhandled(Mark { parent: 0, op: 0, weight: [] }), constructor: None, operation: Some("return"), shape: None, origins: None, syntax_detail: None }
+unhandled.yu cps Err Script(Diagnostic { source: None, range: 13..19, cause: Unhandled(Mark { parent: 0, op: 0, weight: [] }), constructor: None, operation: Some("return"), shape: None, origins: None, syntax_detail: None })
+weak.yu check Err(Diagnostic { source: None, range: 42..68, cause: Branch(Inconsistent), constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }) Err(Diagnostic { source: None, range: 42..68, cause: Branch(Inconsistent), constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+weak.yu script Err Diagnostic { source: None, range: 42..68, cause: Branch(Inconsistent), constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }
+weak.yu cps Err Script(Diagnostic { source: None, range: 42..68, cause: Branch(Inconsistent), constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+writer.yu check Ok(([], [])) Ok([])
+writer.yu script [] [] Ok(["()", "[1.0]"]) []
+writer.yu cps [] Ok(["()", "[1.0]"]) [] Ok([])
+key.yu check Ok(([], [])) Ok([])
+key.yu script [] [] Ok(["()"]) [40, 57, 55, 44, 32, 57, 55, 44, 32, 57, 55, 44, 32, 57, 55, 44, 32, 57, 56, 41, 10]
+key.yu cps [] Ok(["()"]) [40, 57, 55, 44, 32, 57, 55, 44, 32, 57, 55, 44, 32, 57, 55, 44, 32, 57, 56, 41, 10] Ok([40, 57, 55, 44, 32, 57, 55, 44, 32, 57, 55, 44, 32, 57, 55, 44, 32, 57, 56, 41, 10])
+loop.yu check Ok(([], [])) Ok([])
+loop.yu script [] [] Ok(["()"]) [40, 57, 55, 44, 32, 51, 48, 56, 49, 55, 44, 32, 48, 44, 32, 51, 49, 48, 53, 41, 10]
+loop.yu cps [] Ok(["()"]) [40, 57, 55, 44, 32, 51, 48, 56, 49, 55, 44, 32, 48, 44, 32, 51, 49, 48, 53, 41, 10] Ok([40, 57, 55, 44, 32, 51, 48, 56, 49, 55, 44, 32, 48, 44, 32, 51, 49, 48, 53, 41, 10])
+wrong.yu check Err(Diagnostic { source: None, range: 57..71, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }) Err(Diagnostic { source: None, range: 57..71, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+wrong.yu script Err Diagnostic { source: None, range: 57..71, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }
+wrong.yu cps Err Script(Diagnostic { source: None, range: 57..71, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+0.5-once.yu check Ok(([], [])) Ok([])
+0.5-once.yu script [] [] Ok(["0.5"]) []
+0.5-once.yu cps [] Ok(["0.5"]) [] Ok([])
+0.5-twice.yu check Ok(([], [])) Ok([])
+0.5-twice.yu script [] [] Ok(["(0.5, 0.5)"]) []
+0.5-twice.yu cps [] Ok(["(0.5, 0.5)"]) [] Ok([])
+empty.yu check Ok(([], [])) Ok([])
+empty.yu script [] [] Ok(["(true, 0, true)"]) []
+empty.yu cps [] Ok(["(true, 0, true)"]) [] Ok([])
+outer.yu check Ok(([], [])) Ok([])
+outer.yu script [] [] Ok(["(2, 7, 2, 8)"]) []
+outer.yu cps [] Ok(["(2, 7, 2, 8)"]) [] Ok([])
+s-once.yu check Ok(([], [])) Ok([])
+s-once.yu script [] [] Ok(["\"s\""]) []
+s-once.yu cps [] Ok(["\"s\""]) [] Ok([])
+s-twice.yu check Ok(([], [])) Ok([])
+s-twice.yu script [] [] Ok(["(\"s\", \"s\")"]) []
+s-twice.yu cps [] Ok(["(\"s\", \"s\")"]) [] Ok([])
+true-once.yu check Ok(([], [])) Ok([])
+true-once.yu script [] [] Ok(["true"]) []
+true-once.yu cps [] Ok(["true"]) [] Ok([])
+true-twice.yu check Ok(([], [])) Ok([])
+true-twice.yu script [] [] Ok(["(true, true)"]) []
+true-twice.yu cps [] Ok(["(true, true)"]) [] Ok([])
+bad-use.yu check Err(Diagnostic { source: None, range: 241..248, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: Some(TypeOrigins { expected: TypeOrigin { source: None, range: 235..238, kind: TypeAnnotation, ty: "str" }, actual: TypeOrigin { source: None, range: 241..248, kind: Expression, ty: "int" }, callee: None }), syntax_detail: None }) Err(Diagnostic { source: None, range: 241..248, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: Some(TypeOrigins { expected: TypeOrigin { source: None, range: 235..238, kind: TypeAnnotation, ty: "str" }, actual: TypeOrigin { source: None, range: 241..248, kind: Expression, ty: "int" }, callee: None }), syntax_detail: None })
+bad-use.yu script Err Diagnostic { source: None, range: 241..248, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: Some(TypeOrigins { expected: TypeOrigin { source: None, range: 235..238, kind: TypeAnnotation, ty: "str" }, actual: TypeOrigin { source: None, range: 241..248, kind: Expression, ty: "int" }, callee: None }), syntax_detail: None }
+bad-use.yu cps Err Script(Diagnostic { source: None, range: 241..248, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: Some(TypeOrigins { expected: TypeOrigin { source: None, range: 235..238, kind: TypeAnnotation, ty: "str" }, actual: TypeOrigin { source: None, range: 241..248, kind: Expression, ty: "int" }, callee: None }), syntax_detail: None })
+boolean.yu check Ok(([], [])) Ok([])
+boolean.yu script [] [] Ok(["()"]) [40, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 48, 44, 32, 116, 114, 117, 101, 44, 32, 48, 41, 10]
+boolean.yu cps [] Ok(["()"]) [40, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 48, 44, 32, 116, 114, 117, 101, 44, 32, 48, 41, 10] Ok([40, 116, 114, 117, 101, 44, 32, 116, 114, 117, 101, 44, 32, 48, 44, 32, 116, 114, 117, 101, 44, 32, 48, 41, 10])
+boundary.yu check Ok(([], [("run", Some("int -> 'a [ask, 'r] -> ['r] 'a"))])) Ok([])
+boundary.yu script [] [("run", Some("int -> 'a [ask, 'r] -> ['r] 'a"))] Ok(["()", "()", "()", "()"]) [57, 56, 10, 49, 48, 55, 10, 49, 48, 49, 10, 49, 48, 51, 10]
+boundary.yu cps [] Ok(["()", "()", "()", "()"]) [57, 56, 10, 49, 48, 55, 10, 49, 48, 49, 10, 49, 48, 51, 10] Ok([57, 56, 10, 49, 48, 55, 10, 49, 48, 49, 10, 49, 48, 51, 10])
+closed-over.yu check Ok(([], [])) Ok([])
+closed-over.yu script [] [] Ok(["()"]) [40, 55, 44, 32, 56, 44, 32, 57, 44, 32, 49, 48, 41, 10]
+closed-over.yu cps [] Ok(["()"]) [40, 55, 44, 32, 56, 44, 32, 57, 44, 32, 49, 48, 41, 10] Ok([40, 55, 44, 32, 56, 44, 32, 57, 44, 32, 49, 48, 41, 10])
+effect.yu check Ok(([], [("run", Some("int -> 'a [ask, 'r] -> ['r] 'a")), ("f", Some("int -> [ask] int")), ("via", Some("int -> [ask] int"))])) Ok([])
+effect.yu script [] [("run", Some("int -> 'a [ask, 'r] -> ['r] 'a")), ("f", Some("int -> [ask] int")), ("via", Some("int -> [ask] int"))] Ok(["()", "()", "()"]) [49, 52, 10, 49, 56, 10, 50, 52, 10]
+effect.yu cps [] Ok(["()", "()", "()"]) [49, 52, 10, 49, 56, 10, 50, 52, 10] Ok([49, 52, 10, 49, 56, 10, 50, 52, 10])
+good-use.yu check Ok(([], [])) Ok([])
+good-use.yu script [] [] Ok(["(49, 50, 51, 52)"]) []
+good-use.yu cps [] Ok(["(49, 50, 51, 52)"]) [] Ok([])
+int_return.yu check Ok(([], [])) Ok([])
+int_return.yu script [] [] Ok(["()", "()", "()"]) [49, 50, 50, 10, 57, 56, 10, 57, 55, 10]
+int_return.yu cps [] Ok(["()", "()", "()"]) [49, 50, 50, 10, 57, 56, 10, 57, 55, 10] Ok([49, 50, 50, 10, 57, 56, 10, 57, 55, 10])
+missing.yu check Err(Diagnostic { source: None, range: 168..172, cause: Unhandled(Mark { parent: 5, op: 0, weight: [] }), constructor: None, operation: Some("ask::get"), shape: None, origins: None, syntax_detail: None }) Err(Diagnostic { source: None, range: 168..172, cause: Unhandled(Mark { parent: 5, op: 0, weight: [] }), constructor: None, operation: Some("ask::get"), shape: None, origins: None, syntax_detail: None })
+missing.yu script Err Diagnostic { source: None, range: 168..172, cause: Unhandled(Mark { parent: 5, op: 0, weight: [] }), constructor: None, operation: Some("ask::get"), shape: None, origins: None, syntax_detail: None }
+missing.yu cps Err Script(Diagnostic { source: None, range: 168..172, cause: Unhandled(Mark { parent: 5, op: 0, weight: [] }), constructor: None, operation: Some("ask::get"), shape: None, origins: None, syntax_detail: None })
+rotate.yu check Ok(([], [("run", Some("int -> 'a [ask, 'r] -> ['r] 'a")), ("go", Some("int -> (() -> ['e] int) -> (() -> ['e1] int) -> ['e, 'e1] (int, int)")), ("left", Some("() -> [ask] int")), ("right", Some("() -> [ask] int"))])) Ok([])
+rotate.yu script [] [("run", Some("int -> 'a [ask, 'r] -> ['r] 'a")), ("go", Some("int -> (() -> ['e] int) -> (() -> ['e1] int) -> ['e, 'e1] (int, int)")), ("left", Some("() -> [ask] int")), ("right", Some("() -> [ask] int"))] Ok(["()", "()", "()"]) [40, 49, 48, 57, 44, 32, 50, 48, 57, 41, 10, 40, 50, 48, 57, 44, 32, 49, 48, 57, 41, 10, 40, 49, 48, 56, 44, 32, 50, 48, 56, 41, 10]
+rotate.yu cps [] Ok(["()", "()", "()"]) [40, 49, 48, 57, 44, 32, 50, 48, 57, 41, 10, 40, 50, 48, 57, 44, 32, 49, 48, 57, 41, 10, 40, 49, 48, 56, 44, 32, 50, 48, 56, 41, 10] Ok([40, 49, 48, 57, 44, 32, 50, 48, 57, 41, 10, 40, 50, 48, 57, 44, 32, 49, 48, 57, 41, 10, 40, 49, 48, 56, 44, 32, 50, 48, 56, 41, 10])
+same.yu check Ok(([], [])) Ok([])
+same.yu script [] [] Ok(["()"]) [40, 57, 55, 44, 32, 51, 49, 51, 55, 44, 32, 48, 44, 32, 49, 50, 50, 44, 32, 49, 55, 53, 48, 48, 41, 10]
+same.yu cps [] Ok(["()"]) [40, 57, 55, 44, 32, 51, 49, 51, 55, 44, 32, 48, 44, 32, 49, 50, 50, 44, 32, 49, 55, 53, 48, 48, 41, 10] Ok([40, 57, 55, 44, 32, 51, 49, 51, 55, 44, 32, 48, 44, 32, 49, 50, 50, 44, 32, 49, 55, 53, 48, 48, 41, 10])
+scope.yu check Ok(([], [])) Ok([])
+scope.yu script [] [] Ok(["()", "()", "()"]) [49, 10, 49, 10, 53, 10]
+scope.yu cps [] Ok(["()", "()", "()"]) [49, 10, 49, 10, 53, 10] Ok([49, 10, 49, 10, 53, 10])
+captured-test.yu check Ok(([], [])) Ok([])
+captured-test.yu script [] [] Ok(["()"]) [40, 57, 44, 32, 49, 51, 44, 32, 49, 50, 44, 32, 49, 48, 41, 10]
+captured-test.yu cps [] Ok(["()"]) [40, 57, 44, 32, 49, 51, 44, 32, 49, 50, 44, 32, 49, 48, 41, 10] Ok([40, 57, 44, 32, 49, 51, 44, 32, 49, 50, 44, 32, 49, 48, 41, 10])
+dead-test.yu check Err(Diagnostic { source: None, range: 0..24, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }) Err(Diagnostic { source: None, range: 0..24, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+dead-test.yu script Err Diagnostic { source: None, range: 0..24, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None }
+dead-test.yu cps Err Script(Diagnostic { source: None, range: 0..24, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: None, syntax_detail: None })
+inner-offer.yu check Ok(([], [("inner", Some("(() -> ['e[junction]] bool) -> ['e] bool")), ("choose", Some("() -> [junction] bool")), ("via", Some("() -> bool"))])) Ok([])
+inner-offer.yu script [] [("inner", Some("(() -> ['e[junction]] bool) -> ['e] bool")), ("choose", Some("() -> [junction] bool")), ("via", Some("() -> bool"))] Ok(["()"]) [40, 56, 44, 32, 56, 44, 32, 56, 41, 10]
+inner-offer.yu cps [] Ok(["()"]) [40, 56, 44, 32, 56, 44, 32, 56, 41, 10] Ok([40, 56, 44, 32, 56, 44, 32, 56, 41, 10])
+local-test.yu check Ok(([], [("pick", Some("int -> int")), ("both", Some("int -> int")), ("finish", Some("int -> int"))])) Ok([])
+local-test.yu script [] [("pick", Some("int -> int")), ("both", Some("int -> int")), ("finish", Some("int -> int"))] Ok(["()"]) [40, 40, 49, 44, 32, 48, 44, 32, 48, 41, 44, 32, 40, 50, 44, 32, 48, 44, 32, 48, 41, 44, 32, 40, 51, 44, 32, 48, 44, 32, 48, 41, 41, 10]
+local-test.yu cps [] Ok(["()"]) [40, 40, 49, 44, 32, 48, 44, 32, 48, 41, 44, 32, 40, 50, 44, 32, 48, 44, 32, 48, 41, 44, 32, 40, 51, 44, 32, 48, 44, 32, 48, 41, 41, 10] Ok([40, 40, 49, 44, 32, 48, 44, 32, 48, 41, 44, 32, 40, 50, 44, 32, 48, 44, 32, 48, 41, 44, 32, 40, 51, 44, 32, 48, 44, 32, 48, 41, 41, 10])
+mixed-test.yu check Ok(([], [("hit", Some("() -> int")), ("miss", Some("() -> int"))])) Ok([])
+mixed-test.yu script [] [("hit", Some("() -> int")), ("miss", Some("() -> int"))] Ok(["()"]) [40, 40, 50, 44, 32, 49, 41, 44, 32, 40, 50, 44, 32, 49, 41, 44, 32, 40, 50, 44, 32, 49, 41, 41, 10]
+mixed-test.yu cps [] Ok(["()"]) [40, 40, 50, 44, 32, 49, 41, 44, 32, 40, 50, 44, 32, 49, 41, 44, 32, 40, 50, 44, 32, 49, 41, 41, 10] Ok([40, 40, 50, 44, 32, 49, 41, 44, 32, 40, 50, 44, 32, 49, 41, 44, 32, 40, 50, 44, 32, 49, 41, 41, 10])
+nested-test.yu check Ok(([], [])) Ok([])
+nested-test.yu script [] [] Ok(["()"]) [40, 52, 44, 32, 51, 44, 32, 52, 44, 32, 51, 44, 32, 51, 41, 10]
+nested-test.yu cps [] Ok(["()"]) [40, 52, 44, 32, 51, 44, 32, 52, 44, 32, 51, 44, 32, 51, 41, 10] Ok([40, 52, 44, 32, 51, 44, 32, 52, 44, 32, 51, 44, 32, 51, 41, 10])
+outer-offer.yu check Ok(([], [("inner", Some("(() -> ['e] bool) -> ['e] bool")), ("choose", Some("() -> [junction] bool")), ("via", Some("() -> [junction] bool"))])) Ok([])
+outer-offer.yu script [] [("inner", Some("(() -> ['e] bool) -> ['e] bool")), ("choose", Some("() -> [junction] bool")), ("via", Some("() -> [junction] bool"))] Ok(["()"]) [40, 55, 44, 32, 55, 44, 32, 55, 41, 10]
+outer-offer.yu cps [] Ok(["()"]) [40, 55, 44, 32, 55, 44, 32, 55, 41, 10] Ok([40, 55, 44, 32, 55, 44, 32, 55, 41, 10])
+plain-test.yu check Ok(([], [])) Ok([])
+plain-test.yu script [] [] Ok(["()"]) [40, 48, 44, 32, 50, 44, 32, 48, 44, 32, 52, 44, 32, 54, 41, 10]
+plain-test.yu cps [] Ok(["()"]) [40, 48, 44, 32, 50, 44, 32, 48, 44, 32, 52, 44, 32, 54, 41, 10] Ok([40, 48, 44, 32, 50, 44, 32, 48, 44, 32, 52, 44, 32, 54, 41, 10])
+retry-choice.yu check Ok(([], [])) Ok([])
+retry-choice.yu script [] [] Ok(["()"]) [40, 51, 44, 32, 51, 44, 32, 51, 41, 10]
+retry-choice.yu cps [] Ok(["()"]) [40, 51, 44, 32, 51, 44, 32, 51, 41, 10] Ok([40, 51, 44, 32, 51, 44, 32, 51, 41, 10])
+stop-loop.yu check Ok(([], [])) Ok([])
+stop-loop.yu script [] [] Ok(["()"]) [40, 48, 44, 32, 50, 44, 32, 48, 44, 32, 53, 41, 10]
+stop-loop.yu cps [] Ok(["()"]) [40, 48, 44, 32, 50, 44, 32, 48, 44, 32, 53, 41, 10] Ok([40, 48, 44, 32, 50, 44, 32, 48, 44, 32, 53, 41, 10])
+unhandled-offer.yu check Err(Diagnostic { source: None, range: 55..63, cause: Unhandled(Mark { parent: 3, op: 0, weight: [] }), constructor: None, operation: Some("junction::or"), shape: None, origins: None, syntax_detail: None }) Err(Diagnostic { source: None, range: 55..63, cause: Unhandled(Mark { parent: 3, op: 0, weight: [] }), constructor: None, operation: Some("junction::or"), shape: None, origins: None, syntax_detail: None })
+unhandled-offer.yu script Err Diagnostic { source: None, range: 55..63, cause: Unhandled(Mark { parent: 3, op: 0, weight: [] }), constructor: None, operation: Some("junction::or"), shape: None, origins: None, syntax_detail: None }
+unhandled-offer.yu cps Err Script(Diagnostic { source: None, range: 55..63, cause: Unhandled(Mark { parent: 3, op: 0, weight: [] }), constructor: None, operation: Some("junction::or"), shape: None, origins: None, syntax_detail: None })
+wrong-loop.yu check Err(Diagnostic { source: None, range: 197..202, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: Some(TypeOrigins { expected: TypeOrigin { source: None, range: 191..194, kind: TypeAnnotation, ty: "str" }, actual: TypeOrigin { source: None, range: 197..202, kind: Expression, ty: "int" }, callee: None }), syntax_detail: None }) Err(Diagnostic { source: None, range: 197..202, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: Some(TypeOrigins { expected: TypeOrigin { source: None, range: 191..194, kind: TypeAnnotation, ty: "str" }, actual: TypeOrigin { source: None, range: 197..202, kind: Expression, ty: "int" }, callee: None }), syntax_detail: None })
+wrong-loop.yu script Err Diagnostic { source: None, range: 197..202, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: Some(TypeOrigins { expected: TypeOrigin { source: None, range: 191..194, kind: TypeAnnotation, ty: "str" }, actual: TypeOrigin { source: None, range: 197..202, kind: Expression, ty: "int" }, callee: None }), syntax_detail: None }
+wrong-loop.yu cps Err Script(Diagnostic { source: None, range: 197..202, cause: InconsistentTypes, constructor: None, operation: None, shape: None, origins: Some(TypeOrigins { expected: TypeOrigin { source: None, range: 191..194, kind: TypeAnnotation, ty: "str" }, actual: TypeOrigin { source: None, range: 197..202, kind: Expression, ty: "int" }, callee: None }), syntax_detail: None })
